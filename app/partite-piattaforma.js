@@ -138,7 +138,10 @@
     const riletti = letti || {};
     const tutte = (partite || []).filter((p) => p && p.tipo === 'partita');
     const { da, a } = finestra(oggi);
-    const confermato = (e) => e.modalita === 'REMOTE' && e.stato === 'CONFIRMED' && !vigilia(e) && e.data >= da && e.data <= a;
+    // evento remoto con la spunta No operator needed della piattaforma (spec 2026-11-27-fase5-senza-operatore):
+    // non chiede un nostro operatore, quindi non passa e la sua partita si ritira come per un evento «non più remoto»
+    const senza = (e) => !!e && e.modalita === 'REMOTE' && e.senzaOperatore === true;
+    const confermato = (e) => e.modalita === 'REMOTE' && e.stato === 'CONFIRMED' && !vigilia(e) && !senza(e) && e.data >= da && e.data <= a;
     const remoti = eventi.filter(confermato);
     const noti = eventi.concat(Object.keys(riletti).map((k) => riletti[k]).filter(Boolean));
     const libere = tutte.filter((p) => !p.progettoId && !annullata(p) && p.data >= oggi);
@@ -173,11 +176,11 @@
       if (!e && riletti[id] !== undefined) e = riletti[id]; // null = eliminato
       if (e === undefined) return; // lettura non riuscita: non si tocca
       if (e && e.modalita === 'TBC') return;
-      const chiusa = !e || e.stato === 'CANCELLED' || e.modalita === 'ON-SITE' || e.modalita === 'FLYKIT';
+      const chiusa = !e || e.stato === 'CANCELLED' || e.modalita === 'ON-SITE' || e.modalita === 'FLYKIT' || senza(e);
       if (chiusa) {
         if (annullata(p)) return;
-        const motivo = !e ? 'eliminato' : e.stato === 'CANCELLED' ? 'annullato' : 'non più remoto';
-        if (p.inviata) az.daRivedere.push({ partita: p, evento: e, motivo: motivo === 'annullato' ? 'annullato nella piattaforma' : motivo === 'eliminato' ? 'eliminato nella piattaforma' : 'non più remoto nella piattaforma' });
+        const motivo = !e ? 'eliminato' : e.stato === 'CANCELLED' ? 'annullato' : senza(e) ? 'senza operatore' : 'non più remoto';
+        if (p.inviata) az.daRivedere.push({ partita: p, evento: e, motivo: motivo + ' nella piattaforma' });
         else az.annulla.push({ partita: p, nota: NOTE.annullata('evento ' + motivo) });
         return;
       }
