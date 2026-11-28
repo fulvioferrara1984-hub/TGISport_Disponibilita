@@ -393,7 +393,8 @@ test('giro: annullato e senza operatore dice annullato', () => {
 
 test('giro: tolta la spunta, la partita annullata dal giro torna', () => {
   const dalGiro = annullataDal('Annullata dalla piattaforma: operatore non richiesto');
-  assert.equal(giro({ progetti: [ev()], partite: [dalGiro] }).ripristina[0].nota, 'Ripristinata dalla piattaforma: evento confermato di nuovo');
+  // l'evento non ha mai smesso di essere confermato: la nota dice che l'operatore serve di nuovo
+  assert.equal(giro({ progetti: [ev()], partite: [dalGiro] }).ripristina[0].nota, 'Ripristinata dalla piattaforma: operatore di nuovo richiesto');
   vuote(giro({ progetti: [ev({ senzaOperatore: true })], partite: [dalGiro] }));
 });
 

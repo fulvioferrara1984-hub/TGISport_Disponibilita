@@ -18,6 +18,7 @@
     collegata: (codice) => 'Collegata alla piattaforma' + (codice ? ' (' + codice + ')' : ''),
     annullata: (motivo) => PREFISSO_ANNULLATA + ': ' + motivo,
     ripristinata: 'Ripristinata dalla piattaforma: evento confermato di nuovo',
+    ripristinataRichiesto: 'Ripristinata dalla piattaforma: operatore di nuovo richiesto', // tolta la spunta No operator needed
     scollegata: 'Scollegata dalla piattaforma',
     PREFISSO_ANNULLATA,
   };
@@ -194,7 +195,7 @@
         // insieme allo stato, i campi cambiati mentre era annullata (il giro non allinea le annullate)
         const al = allineamento(p, e, regole, oggi);
         az.ripristina.push({ partita: p, campi: Object.assign({}, al ? al.campi : {}, { stato: p.operatoreId ? 'assegnato' : 'da-assegnare' }),
-          nota: NOTE.ripristinata + (al ? '; ' + al.nota : '') });
+          nota: (ultimaVoce(p) === NOTE.annullata(NON_RICHIESTO) ? NOTE.ripristinataRichiesto : NOTE.ripristinata) + (al ? '; ' + al.nota : '') });
       }
     });
     return az;
