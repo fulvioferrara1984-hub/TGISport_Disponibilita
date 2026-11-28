@@ -362,3 +362,46 @@ test('giro: il ripristino allinea anche i campi cambiati nel frattempo', () => {
 test('giro: una vigilia confermata non ripristina una partita annullata dal giro', () => {
   vuote(giro({ progetti: [ev({ attivita: 'MD-1' })], partite: [annullataDal('Annullata dalla piattaforma: evento annullato')] }));
 });
+
+// Eventi senza operatore (spec della piattaforma 2026-11-27-fase5-senza-operatore): con la spunta No operator needed
+// l'evento remoto si comporta come «non più remoto»
+test('giro: evento senza operatore non crea né collega', () => {
+  vuote(giro({ progetti: [ev({ senzaOperatore: true })] }));
+  vuote(giro({ progetti: [ev({ senzaOperatore: true })], partite: [lib()] }));
+});
+
+test('giro: la partita libera di un evento senza operatore non è candidata di un altro', () => {
+  const a = giro({ progetti: [ev({ senzaOperatore: true }), ev({ id: 'p2', squadraA: 'ROMA', squadraB: 'LAZIO' })], partite: [lib()] });
+  assert.equal(a.dubbi.length, 0);
+  assert.equal(a.collega.length, 0);
+});
+
+test('giro: senza operatore annulla la non inviata, rivede l\'inviata', () => {
+  const nonInv = giro({ progetti: [ev({ senzaOperatore: true })], partite: [pa()] });
+  assert.equal(nonInv.annulla[0].nota, 'Annullata dalla piattaforma: operatore non richiesto');
+  assert.equal(nonInv.allinea.length, 0);
+  const inv = giro({ progetti: [ev({ senzaOperatore: true, ko: '18:00' })], partite: [pa({ inviata: true, stato: 'convocato' })] });
+  assert.equal(inv.daRivedere[0].motivo, 'operatore non richiesto nella piattaforma');
+  assert.equal(inv.annulla.length, 0);
+  assert.equal(inv.allinea.length, 0);
+});
+
+test('giro: annullato e senza operatore dice annullato', () => {
+  const a = giro({ progetti: [ev({ stato: 'CANCELLED', senzaOperatore: true })], partite: [pa({ inviata: true, stato: 'convocato' })] });
+  assert.equal(a.daRivedere[0].motivo, 'annullato nella piattaforma');
+});
+
+test('giro: tolta la spunta, la partita annullata dal giro torna', () => {
+  const dalGiro = annullataDal('Annullata dalla piattaforma: operatore non richiesto');
+  assert.equal(giro({ progetti: [ev()], partite: [dalGiro] }).ripristina[0].nota, 'Ripristinata dalla piattaforma: evento confermato di nuovo');
+  vuote(giro({ progetti: [ev({ senzaOperatore: true })], partite: [dalGiro] }));
+});
+
+test('giro: senza operatore, annullata a mano mai toccata', () => {
+  vuote(giro({ progetti: [ev({ senzaOperatore: true })], partite: [annullataDal('Annullato')] }));
+});
+
+test('giro: senzaOperatore assente o non vero come oggi', () => {
+  assert.equal(giro({ progetti: [ev({ senzaOperatore: 'si' })] }).crea.length, 1);
+  assert.equal(giro({ progetti: [ev({ senzaOperatore: false })] }).crea.length, 1);
+});
