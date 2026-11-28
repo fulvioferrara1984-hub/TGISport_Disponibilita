@@ -11,6 +11,7 @@
   // «round 12 → 13», o «round 13» se prima non c'era nulla
   const cambio = (etichetta, prima, dopo) => etichetta + ' ' + (prima ? prima + ' → ' : '') + dopo;
   const PREFISSO_ANNULLATA = 'Annullata dalla piattaforma';
+  const NON_RICHIESTO = 'operatore non richiesto'; // evento con la spunta No operator needed della piattaforma
 
   const NOTE = {
     creata: (codice) => 'Creata dalla piattaforma' + (codice ? ' (' + codice + ')' : ''),
@@ -179,9 +180,10 @@
       const chiusa = !e || e.stato === 'CANCELLED' || e.modalita === 'ON-SITE' || e.modalita === 'FLYKIT' || senza(e);
       if (chiusa) {
         if (annullata(p)) return;
-        const motivo = !e ? 'eliminato' : e.stato === 'CANCELLED' ? 'annullato' : senza(e) ? 'senza operatore' : 'non più remoto';
+        // «operatore non richiesto», non «senza operatore»: qui «senza operatore» vuol già dire «da assegnare»
+        const motivo = !e ? 'eliminato' : e.stato === 'CANCELLED' ? 'annullato' : senza(e) ? NON_RICHIESTO : 'non più remoto';
         if (p.inviata) az.daRivedere.push({ partita: p, evento: e, motivo: motivo + ' nella piattaforma' });
-        else az.annulla.push({ partita: p, nota: NOTE.annullata('evento ' + motivo) });
+        else az.annulla.push({ partita: p, nota: NOTE.annullata(motivo === NON_RICHIESTO ? motivo : 'evento ' + motivo) });
         return;
       }
       if (e.modalita !== 'REMOTE') return;
