@@ -417,9 +417,12 @@ const vecchia = (c) => { const p = pa(c); delete p.primaPiattaforma; delete p.do
 test('orePiattaforma: evento, poi competizione, poi null; tetto 12', () => {
   assert.deepEqual(P.orePiattaforma(ev({ orePrima: 5, oreDopo: null }), COMP_ORE), { prima: 5, dopo: 2.5 });
   assert.deepEqual(P.orePiattaforma(ev(), COMP_ORE), { prima: 3, dopo: 2.5 });
-  assert.deepEqual(P.orePiattaforma(ev(), []), { prima: null, dopo: null });
-  assert.deepEqual(P.orePiattaforma(ev({ orePrima: 20, oreDopo: '4' }), []), { prima: 12, dopo: null });
-  assert.deepEqual(P.orePiattaforma(ev({ orePrima: -1 }), null), { prima: null, dopo: null });
+  // competizione della piattaforma senza ore: null (valgono quelle di Disponibilità)
+  assert.deepEqual(P.orePiattaforma(ev(), [{ nome: 'SERIE A', nomeDisponibilita: '', orePrima: null, oreDopo: null }]), { prima: null, dopo: null });
+  // competizione non trovata (es. rinominata nella piattaforma: gli eventi tengono il nome vecchio): sconosciute, undefined
+  assert.deepEqual(P.orePiattaforma(ev(), []), { prima: undefined, dopo: undefined });
+  assert.deepEqual(P.orePiattaforma(ev({ orePrima: 20, oreDopo: '4' }), []), { prima: 12, dopo: undefined });
+  assert.deepEqual(P.orePiattaforma(ev({ orePrima: -1 }), null), { prima: undefined, dopo: undefined });
 });
 
 test('partitaDa: ore della piattaforma sulla partita e nel ritrovo calcolato', () => {
@@ -503,4 +506,18 @@ test('giro: il ripristino prende le ore della piattaforma', () => {
 
 test('atteso: anche ritrovo e fine scritti a mano', () => {
   assert.deepEqual([P.atteso(pa({ convocazione: '15:00' })).convocazione, P.atteso(pa({ fine: undefined })).fine], ['15:00', '']);
+});
+
+test('competizione rinominata nella piattaforma: le ore salvate restano, niente da rimandare', () => {
+  const rinominata = [{ nome: 'SERIE A TIM', nomeDisponibilita: '', orePrima: 3, oreDopo: 2.5 }];
+  const inviata = pa({ inviata: true, stato: 'confermato', primaPiattaforma: 3, dopoPiattaforma: 2.5 });
+  assert.equal(P.allineamento(inviata, ev(), REGOLE, OGGI, { ore: P.orePiattaforma(ev(), rinominata) }), null);
+  vuote(giro({ competizioniPiattaforma: rinominata, progetti: [ev()], partite: [inviata] }));
+  // campo per campo: l'ora propria dell'evento vale, quella sconosciuta resta com'è
+  const a = P.allineamento(inviata, ev({ orePrima: 5 }), REGOLE, OGGI, { ore: P.orePiattaforma(ev({ orePrima: 5 }), rinominata) });
+  assert.deepEqual([a.campi.primaPiattaforma, a.campi.dopoPiattaforma], [5, 2.5]);
+  assert.equal(a.nota, 'Dalla piattaforma: ore prima 3 → 5: convocazione da rimandare');
+  // una partita nuova di una competizione sconosciuta nasce con null
+  const n = P.partitaDa(ev(), 'Serie A', REGOLE, P.orePiattaforma(ev(), rinominata));
+  assert.deepEqual([n.primaPiattaforma, n.dopoPiattaforma], [null, null]);
 });

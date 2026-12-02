@@ -48,12 +48,14 @@
     return trovata ? trovata.nome : '';
   }
 
-  // Ore della piattaforma per l'evento: le sue, altrimenti quelle della sua competizione nella piattaforma, altrimenti null.
+  // Ore della piattaforma per l'evento: le sue, altrimenti quelle della sua competizione nella piattaforma (null se non ne ha).
+  // Competizione non trovata (es. rinominata nella piattaforma, con gli eventi che tengono il nome vecchio): ora sconosciuta,
+  // undefined, e il giro lascia quella salvata sulla partita invece di rimandare tutte le sue convocazioni.
   function orePiattaforma(evento, competizioniPiattaforma) {
     const nome = norm(testo(evento && evento.competizione));
-    const voce = (Array.isArray(competizioniPiattaforma) ? competizioniPiattaforma : []).find((c) => c && norm(c.nome) === nome) || {};
-    const scegli = (propria, competizione) => { const v = oreValide(propria); return v !== null ? v : oreValide(competizione); };
-    return { prima: scegli(evento && evento.orePrima, voce.orePrima), dopo: scegli(evento && evento.oreDopo, voce.oreDopo) };
+    const voce = (Array.isArray(competizioniPiattaforma) ? competizioniPiattaforma : []).find((c) => c && norm(c.nome) === nome);
+    const scegli = (propria, competizione) => { const v = oreValide(propria); return v !== null ? v : voce ? oreValide(competizione) : undefined; };
+    return { prima: scegli(evento && evento.orePrima, voce && voce.orePrima), dopo: scegli(evento && evento.oreDopo, voce && voce.oreDopo) };
   }
 
   const titoloPiattaforma = (evento) => {
@@ -102,7 +104,10 @@
     }
     // Ore della piattaforma. Al passaggio alla v47 una partita collegata e già inviata senza i campi (assenti) tiene le ore che ha,
     // tranne le competizioni rimandate al passaggio o se torna comunque da rimandare in questo giro (spec, «Il passaggio»).
-    const ore = opz && opz.ore;
+    // Un'ora sconosciuta (undefined) lascia quella salvata sulla partita; su una partita senza campi vale null (ore di Disponibilità).
+    const lette = opz && opz.ore;
+    const nuova = (campo, v) => (v !== undefined ? v : partita[campo] === undefined ? null : partita[campo]);
+    const ore = lette && { prima: nuova('primaPiattaforma', lette.prima), dopo: nuova('dopoPiattaforma', lette.dopo) };
     const partiOre = [];
     const oreDiverse = !!ore && (partita.primaPiattaforma !== ore.prima || partita.dopoPiattaforma !== ore.dopo);
     const bloccata = oreDiverse && !opz.collegamento && !!partita.inviata && partita.primaPiattaforma === undefined
