@@ -23,6 +23,16 @@
     PREFISSO_ANNULLATA,
   };
 
+  // Ore prima e dopo della piattaforma (spec 2026-12-02-ore-dalla-piattaforma): numero ≥ 0, al massimo 12 come in Disponibilità
+  // (oltre, il ritrovo si confonde con il giorno prima); qualsiasi altro valore → null (valgono le ore della competizione)
+  const MAX_ORE = 12;
+  const oreValide = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(v, MAX_ORE) : null);
+  // nella nota: «2,5», null = ore di Disponibilità, assente (partita di prima della v47) = nessun valore di prima
+  const testoOre = (v) => (v === undefined ? '' : v === null ? 'Disponibilità' : String(v).replace('.', ','));
+  // Competizioni della piattaforma le cui partite già inviate prendono le ore della piattaforma anche al passaggio alla v47
+  // (scelta di Fulvio, 2026-12-02). Serve solo al primo giro della v47: si può togliere da metà gennaio 2027.
+  const RIMANDATE_AL_PASSAGGIO = ['BEACH ELITE', 'WOMEN CLUB WORLD CHAMP', 'MEN CLUB WORLD CHAMP'];
+
   // Giorni su cui lavora il giro: oggi compreso, GIORNI in tutto.
   const finestra = (oggi) => ({ da: oggi, a: DO.aggiungi(oggi, GIORNI - 1) });
 
@@ -38,25 +48,38 @@
     return trovata ? trovata.nome : '';
   }
 
+  // Ore della piattaforma per l'evento: le sue, altrimenti quelle della sua competizione nella piattaforma, altrimenti null.
+  function orePiattaforma(evento, competizioniPiattaforma) {
+    const nome = norm(testo(evento && evento.competizione));
+    const voce = (Array.isArray(competizioniPiattaforma) ? competizioniPiattaforma : []).find((c) => c && norm(c.nome) === nome) || {};
+    const scegli = (propria, competizione) => { const v = oreValide(propria); return v !== null ? v : oreValide(competizione); };
+    return { prima: scegli(evento && evento.orePrima, voce.orePrima), dopo: scegli(evento && evento.oreDopo, voce.oreDopo) };
+  }
+
   const titoloPiattaforma = (evento) => {
     const a = testo(evento.squadraA), b = testo(evento.squadraB);
     return a || b ? a + ' – ' + b : testo(evento.competizione);
   };
 
   // Partita nuova (senza operatore, da assegnare) per l'evento; i campi di sistema li aggiunge la scrittura.
-  function partitaDa(evento, nome, regole) {
+  // ore: { prima, dopo } della piattaforma (orePiattaforma); la partita le ha sempre, anche null.
+  function partitaDa(evento, nome, regole, ore) {
     const R = DO.regole;
     const c = R.competizione(nome, regole);
+    const o = ore || {};
     const base = {
       tipo: 'partita', competizione: nome, sport: c ? c.sport : '', round: testo(evento.round), data: evento.data,
       orario: R.minuti(evento.ko) === null ? '' : R.hhmm(R.minuti(evento.ko)), titolo: titoloPiattaforma(evento),
       progettoId: evento.id, convocazione: '', fine: '', note: '', gettone: '', daSostituire: false,
+      primaPiattaforma: oreValide(o.prima), dopoPiattaforma: oreValide(o.dopo),
     };
     return Object.assign(base, { convocazioneCalcolata: R.convocazione(base, regole), fineCalcolata: R.fine(base, regole) });
   }
 
   // Cosa cambia nella partita collegata rispetto all'evento: null se nulla.
-  function allineamento(partita, evento, regole, oggi) {
+  // opz.ore: ore della piattaforma per l'evento (orePiattaforma); senza, le ore non si guardano.
+  // opz.collegamento: collegamento nuovo (dal giro o a mano), che prende sempre le ore.
+  function allineamento(partita, evento, regole, oggi, opz) {
     const R = DO.regole;
     const campi = {}, parti = [];
     const km = R.minuti(evento.ko);
@@ -77,19 +100,34 @@
       campi.round = testo(evento.round);
       parti.push(cambio('round', testo(partita.round), campi.round));
     }
-    if (!parti.length) return null;
+    // Ore della piattaforma. Al passaggio alla v47 una partita collegata e già inviata senza i campi (assenti) tiene le ore che ha,
+    // tranne le competizioni rimandate al passaggio o se torna comunque da rimandare in questo giro (spec, «Il passaggio»).
+    const ore = opz && opz.ore;
+    const partiOre = [];
+    const oreDiverse = !!ore && (partita.primaPiattaforma !== ore.prima || partita.dopoPiattaforma !== ore.dopo);
+    const bloccata = oreDiverse && !opz.collegamento && !!partita.inviata && partita.primaPiattaforma === undefined
+      && !RIMANDATE_AL_PASSAGGIO.some((n) => norm(n) === norm(evento.competizione));
+    const aggiungiOre = () => {
+      campi.primaPiattaforma = ore.prima;
+      campi.dopoPiattaforma = ore.dopo;
+      if (partita.primaPiattaforma !== ore.prima) partiOre.push(cambio('ore prima', testoOre(partita.primaPiattaforma), testoOre(ore.prima)));
+      if (partita.dopoPiattaforma !== ore.dopo) partiOre.push(cambio('ore dopo', testoOre(partita.dopoPiattaforma), testoOre(ore.dopo)));
+    };
+    if (oreDiverse && !bloccata) aggiungiOre();
+    if (!parti.length && !partiOre.length) return null;
     // come la finestra dell'evento: ritrovo e fine calcolati, convocazione inviata da rimandare se cambia ciò che vede l'operatore
     // (su una partita annullata nulla da rimandare: non torna «da inviare»)
-    const { cambiato: cambiatoInvio, calcolati } = R.ricalcoloInvio(partita, campi, regole);
-    const cambiato = cambiatoInvio && partita.stato !== 'annullato';
-    if (calcolati) Object.assign(campi, calcolati);
+    let invio = R.ricalcoloInvio(partita, campi, regole);
+    if (bloccata && invio.cambiato && partita.stato !== 'annullato') { aggiungiOre(); invio = R.ricalcoloInvio(partita, campi, regole); }
+    const cambiato = invio.cambiato && partita.stato !== 'annullato';
+    if (invio.calcolati) Object.assign(campi, invio.calcolati);
     if (cambiato) Object.assign(campi, { inviata: false, stato: 'assegnato', risposta: '' });
-    return { campi, rimanda: cambiato, nota: 'Dalla piattaforma: ' + parti.join(', ') + (cambiato ? ': convocazione da rimandare' : '') };
+    return { campi, rimanda: cambiato, nota: 'Dalla piattaforma: ' + parti.concat(partiOre).join(', ') + (cambiato ? ': convocazione da rimandare' : '') };
   }
 
-  // Collegamento a mano o automatico: progettoId più l'eventuale allineamento.
-  function collegamento(partita, evento, regole, oggi) {
-    const a = allineamento(partita, evento, regole, oggi);
+  // Collegamento a mano o automatico: progettoId più l'eventuale allineamento, con le ore della piattaforma (ore: orePiattaforma).
+  function collegamento(partita, evento, regole, oggi, ore) {
+    const a = allineamento(partita, evento, regole, oggi, { ore, collegamento: true });
     return {
       campi: Object.assign({ progettoId: evento.id }, a ? a.campi : {}),
       rimanda: !!(a && a.rimanda),
@@ -116,7 +154,9 @@
   }
 
   // Ciò che il giro ha visto della partita: la scrittura non procede se nel frattempo è cambiato.
-  const atteso = (p) => ({ progettoId: p.progettoId || '', data: p.data, titolo: p.titolo, orario: p.orario, inviata: !!p.inviata, stato: p.stato });
+  // (anche ritrovo e fine scritti a mano: un override scritto mentre gira il giro vince)
+  const atteso = (p) => ({ progettoId: p.progettoId || '', data: p.data, titolo: p.titolo, orario: p.orario, inviata: !!p.inviata, stato: p.stato,
+    convocazione: p.convocazione || '', fine: p.fine || '' });
 
   const puoScrivere = (s) => !!s && s.solaLettura === false && s.sincronizzato === true;
 
@@ -150,13 +190,13 @@
 
     // A. eventi remoti confermati senza partita collegata
     remoti.filter((e) => !tutte.some((p) => p.progettoId === e.id)).forEach((e) => {
-      const k = squadre(e);
+      const k = squadre(e), ore = orePiattaforma(e, competizioniPiattaforma);
       const stesse = k ? libere.filter((p) => p.data === e.data && norm(p.titolo) === k) : [];
       // una partita già iniziata non si tocca mai: l'evento resta fuori da questo giro (niente collegamento, dubbio o doppione)
       if (stesse.some((p) => R.giaIniziato(p, regole, oggi, ora))) return;
       const altri = k ? remoti.some((o) => o.id !== e.id && o.data === e.data && squadre(o) === k) : false;
       if (stesse.length && !altri) {
-        stesse.forEach((p) => az.collega.push(Object.assign({ partita: p, evento: e }, collegamento(p, e, regole, oggi))));
+        stesse.forEach((p) => az.collega.push(Object.assign({ partita: p, evento: e }, collegamento(p, e, regole, oggi, ore))));
         return;
       }
       const nome = nomeCompetizione(e, competizioniPiattaforma, regole);
@@ -167,7 +207,7 @@
         if (candidate.length) return az.dubbi.push({ evento: e, candidate });
       }
       if (!nome) return az.sconosciute.push({ evento: e });
-      const campi = partitaDa(e, nome, regole);
+      const campi = partitaDa(e, nome, regole, ore);
       if (!R.giaIniziato(campi, regole, oggi, ora)) az.crea.push({ evento: e, campi });
     });
 
@@ -188,12 +228,13 @@
         return;
       }
       if (e.modalita !== 'REMOTE') return;
+      const opz = { ore: orePiattaforma(e, competizioniPiattaforma) };
       if (!annullata(p)) {
-        const al = allineamento(p, e, regole, oggi);
+        const al = allineamento(p, e, regole, oggi, opz);
         if (al) az.allinea.push(Object.assign({ partita: p, evento: e }, al));
       } else if (e.stato === 'CONFIRMED' && !vigilia(e) && annullataDalGiro(p)) {
         // insieme allo stato, i campi cambiati mentre era annullata (il giro non allinea le annullate)
-        const al = allineamento(p, e, regole, oggi);
+        const al = allineamento(p, e, regole, oggi, opz);
         az.ripristina.push({ partita: p, campi: Object.assign({}, al ? al.campi : {}, { stato: p.operatoreId ? 'assegnato' : 'da-assegnare' }),
           nota: (ultimaVoce(p) === NOTE.annullata(NON_RICHIESTO) ? NOTE.ripristinataRichiesto : NOTE.ripristinata) + (al ? '; ' + al.nota : '') });
       }
@@ -204,5 +245,5 @@
   // Partite in memoria con sopra i campi appena scritti dal giro (scritte: { id: campi }), senza aspettare l'ascolto
   const conScritte = (eventi, scritte) => eventi.map((e) => (scritte && scritte[e.id] ? Object.assign({}, e, scritte[e.id]) : e));
 
-  DO.partitePiattaforma = { GIORNI, finestra, nomeCompetizione, titoloPiattaforma, partitaDa, allineamento, collegamento, daRileggere, atteso, puoScrivere, testoAvviso, giro, conScritte, NOTE };
+  DO.partitePiattaforma = { GIORNI, finestra, nomeCompetizione, orePiattaforma, titoloPiattaforma, partitaDa, allineamento, collegamento, daRileggere, atteso, puoScrivere, testoAvviso, giro, conScritte, NOTE };
 })(window.DO = window.DO || {});
