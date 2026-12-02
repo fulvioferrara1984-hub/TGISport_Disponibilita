@@ -76,18 +76,23 @@
   const minuti = (hhmm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const hhmm = (min) => { const m = ((min % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
-  // Ritrovo: scritto a mano; altrimenti orario dell'evento meno le ore della competizione (o generali).
-  // I turni remoti hanno sempre il ritrovo scritto; quelli importati dal file della stagione hanno solo
-  // l'orario di riferimento e partono, come sempre, dall'anticipo generale.
+  // Ritrovo: scritto a mano; altrimenti orario dell'evento meno le ore prima della piattaforma salvate sulla partita
+  // (primaPiattaforma, scritta dal giro: spec 2026-12-02-ore-dalla-piattaforma); altrimenti meno le ore della competizione
+  // (o generali). I turni remoti hanno sempre il ritrovo scritto e ignorano le ore della piattaforma; quelli importati dal file
+  // della stagione hanno solo l'orario di riferimento e partono, come sempre, dall'anticipo generale.
   function convocazione(e, regole) {
     if (minuti(e.convocazione) !== null) return e.convocazione;
     const r = complete(regole), m = minuti(e.orario);
     if (m === null) return '';
-    const comp = DO.turnoRemoto(e.tipo) ? null : competizione(e.competizione, r);
+    if (DO.turnoRemoto(e.tipo)) return hhmm(m - r.anticipoOre * 60);
+    const piattaforma = ore(e.primaPiattaforma);
+    if (piattaforma !== null) return hhmm(Math.round(m - piattaforma * 60));
+    const comp = competizione(e.competizione, r);
     return hhmm(m - (comp && comp.prima !== null ? comp.prima : r.anticipoOre) * 60);
   }
 
-  // Fine turno: scritta a mano; turno remoto = ritrovo + durata della sua mansione; partita = orario + ore della competizione.
+  // Fine turno: scritta a mano; turno remoto = ritrovo + durata della sua mansione; partita = orario + ore dopo della
+  // piattaforma salvate sulla partita (dopoPiattaforma), altrimenti + ore della competizione (o generali).
   function fine(e, regole) {
     if (minuti(e.fine) !== null) return e.fine;
     const r = complete(regole);
@@ -97,6 +102,8 @@
     }
     const m = minuti(e.orario);
     if (m === null) return '';
+    const piattaforma = ore(e.dopoPiattaforma);
+    if (piattaforma !== null) return hhmm(Math.round(m + piattaforma * 60));
     const comp = competizione(e.competizione, r);
     return hhmm(m + (comp && comp.dopo !== null ? comp.dopo : r.fineOre) * 60);
   }
@@ -172,11 +179,14 @@
     return '';
   }
   // Nota accanto al campo Ritrovo: «(automatico 22:00 del giorno prima)», e lo dice anche del ritrovo scritto a mano
-  function notaRitrovo(orario, auto, manuale) {
+  // piattaforma: il ritrovo automatico viene dalle ore della piattaforma salvate sulla partita
+  function notaRitrovo(orario, auto, manuale, piattaforma = false) {
     if (!auto) return '';
     const sera = (r) => (DO.ritrovoDelGiornoPrima(orario, r) ? ' del giorno prima' : '');
-    return '(automatico ' + auto + sera(auto) + ')' + (manuale && sera(manuale) ? ' · ' + manuale + sera(manuale) : '');
+    return '(automatico ' + auto + sera(auto) + (piattaforma ? ', ore dalla piattaforma' : '') + ')' + (manuale && sera(manuale) ? ' · ' + manuale + sera(manuale) : '');
   }
+  // «(automatica 22:45)» accanto alla fine turno nella finestra dell'evento, con le ore della piattaforma se vengono da lì
+  const notaFine = (auto, piattaforma = false) => (auto ? '(automatica ' + auto + (piattaforma ? ', ore dalla piattaforma' : '') + ')' : '');
 
   // dalle partite di questo giorno il notturno guarda l'orario della partita; prima, e per i turni remoti, il ritrovo
   const NOTTE_SU_ORARIO_DAL = '2026-12-01';
@@ -568,6 +578,6 @@
       + (u.drive === 'salvato' ? ' · copia su Drive' : u.drive ? ' · copia su Drive non riuscita: ' + String(u.drive).replace(/^errore: /, '') : '');
   }
 
-  DO.regole = { PREDEFINITE, TIPI, complete, inAttesa, giaIniziato, tariffeDa, leggiPartite, convocazione, fine, intervallo, sovrapposti, conflitto, altriImpegni, impegnato, titoloTurno, orariTurno, elencoTurni, avvisoConflitto, notaRitrovo, ricalcoloInvio, numero, righeMese, notturno, competizione, compensoCompetizione, regoleDel, contrattoDel, cambiaCompenso, stessaCompetizione, limitiDal, nuoveRegole, periodiVersioni, aliasDopoRinomina, aliasInConflitto, nuovoContratto, giornoContratto, storiaContrattiPulita, cambiNelPeriodo, datePerContratto, testoNonEliminabile, nomeRuolo, puoFare, sceltaOperatore, assegnabili, competizioneDi, nomeTipo, conta, gettone, euro, stagione, minuti, hhmm, statoPromemoria, statoBackup,
+  DO.regole = { PREDEFINITE, TIPI, complete, inAttesa, giaIniziato, tariffeDa, leggiPartite, convocazione, fine, intervallo, sovrapposti, conflitto, altriImpegni, impegnato, titoloTurno, orariTurno, elencoTurni, avvisoConflitto, notaRitrovo, notaFine, ricalcoloInvio, numero, righeMese, notturno, competizione, compensoCompetizione, regoleDel, contrattoDel, cambiaCompenso, stessaCompetizione, limitiDal, nuoveRegole, periodiVersioni, aliasDopoRinomina, aliasInConflitto, nuovoContratto, giornoContratto, storiaContrattiPulita, cambiNelPeriodo, datePerContratto, testoNonEliminabile, nomeRuolo, puoFare, sceltaOperatore, assegnabili, competizioneDi, nomeTipo, conta, gettone, euro, stagione, minuti, hhmm, statoPromemoria, statoBackup,
     PALETTE, coloreCompetizione, statoCalendario };
 })(window.DO = window.DO || {});
