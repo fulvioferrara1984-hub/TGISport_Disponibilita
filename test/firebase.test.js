@@ -531,12 +531,28 @@ test('partita dalla piattaforma: il progettoId viene dall\'argomento, anche se i
   assert.equal(arc.scritte[0].dati.progettoId, 'p9');
 });
 
+test('partita dalla piattaforma: le ore restano sulla partita creata; assenti restano assenti', async () => {
+  const arc = archivioTransazioni({});
+  const { FB } = archivioNuovo(SUP, arc.extra);
+  DO.avviaPagina('admin', () => {});
+  await FB.utente();
+  const campi = { tipo: 'partita', competizione: 'Ligue 1', data: '2026-11-18', titolo: 'A – B', orario: '18:00', primaPiattaforma: 3, dopoPiattaforma: null };
+  assert.equal(await FB.creaPartitaPiattaforma('p1', campi, 'Creata'), true);
+  assert.equal(arc.scritte[0].dati.primaPiattaforma, 3);
+  assert.equal(arc.scritte[0].dati.dopoPiattaforma, null);
+  const senza = Object.assign({}, campi);
+  delete senza.primaPiattaforma; delete senza.dopoPiattaforma;
+  assert.equal(await FB.creaPartitaPiattaforma('p2', senza, 'Creata'), true);
+  assert.ok(!('primaPiattaforma' in arc.scritte[1].dati));
+  assert.ok(!('dopoPiattaforma' in arc.scritte[1].dati));
+});
+
 test('aggiornamento dalla piattaforma: scrive solo se la partita è come il giro l\'ha vista', async () => {
-  const visto = { data: '2026-11-18', titolo: 'A – B', orario: '18:00', inviata: false, stato: 'da-assegnare' };
+  const visto = { data: '2026-11-18', titolo: 'A – B', orario: '18:00', inviata: false, stato: 'da-assegnare', convocazione: '', fine: '' };
   const atteso = Object.assign({ progettoId: '' }, visto);
   const campi = { orario: '19:00', progettoId: 'p1' };
   const cambi = { progettoId: { progettoId: 'p9' }, orario: { orario: '20:00' }, inviata: { inviata: true }, stato: { stato: 'assegnato' },
-    data: { data: '2026-11-19' }, titolo: { titolo: 'C – D' } };
+    data: { data: '2026-11-19' }, titolo: { titolo: 'C – D' }, convocazione: { convocazione: '15:00' }, fine: { fine: '23:00' } };
   for (const [nome, cambio] of Object.entries(cambi)) {
     const arc = archivioTransazioni({ 'eventi/e1': Object.assign({}, visto, cambio) });
     const { FB } = archivioNuovo(SUP, arc.extra);
@@ -560,9 +576,11 @@ test('aggiornamento dalla piattaforma: scrive solo se la partita è come il giro
   await FA.utente();
   assert.equal(await FA.aggiornaDallaPiattaforma('e1', atteso, campi, 'nota'), false);
   assert.equal(assente.scritte.length, 0);
-  // uguale (progettoId e inviata assenti sul documento contano come '' e false)
+  // uguale (progettoId e inviata assenti sul documento contano come '' e false; ritrovo e fine assenti come '')
   const arc = archivioTransazioni({ 'eventi/e1': Object.assign({}, visto) });
   delete arc.docs['eventi/e1'].inviata;
+  delete arc.docs['eventi/e1'].convocazione;
+  delete arc.docs['eventi/e1'].fine;
   const { FB } = archivioNuovo(SUP, arc.extra);
   DO.avviaPagina('admin', () => {});
   await FB.utente();
@@ -602,10 +620,10 @@ test('competizioni della piattaforma: documento assente → [], errore → null'
   DO.avviaPagina('admin', () => {});
   await FB.utente();
   assert.deepEqual(await FB.leggiCompetizioniPiattaforma(), []);
-  const { FB: FP } = archivioNuovo(SUP, { getDoc: async (rif) => ({ exists: () => true, data: () => ({ competizioni: [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', x: 1 }, { nome: 'Cup' }] }) }) });
+  const { FB: FP } = archivioNuovo(SUP, { getDoc: async (rif) => ({ exists: () => true, data: () => ({ competizioni: [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', orePrima: 3, oreDopo: 2.5, x: 1 }, { nome: 'Cup', orePrima: '4', oreDopo: -1 }] }) }) });
   DO.avviaPagina('admin', () => {});
   await FP.utente();
-  assert.deepEqual(await FP.leggiCompetizioniPiattaforma(), [{ nome: 'L1', nomeDisponibilita: 'Ligue 1' }, { nome: 'Cup', nomeDisponibilita: '' }]);
+  assert.deepEqual(await FP.leggiCompetizioniPiattaforma(), [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', orePrima: 3, oreDopo: 2.5 }, { nome: 'Cup', nomeDisponibilita: '', orePrima: null, oreDopo: null }]);
   const { FB: FE } = archivioNuovo(SUP, { getDoc: async () => { throw Object.assign(new Error('offline'), { code: 'unavailable' }); } });
   DO.avviaPagina('admin', () => {});
   await FE.utente();

@@ -14,7 +14,8 @@ const REGOLE = DO.regole.complete({ competizioni: [{ nome: 'Serie A', sport: 'Ca
 const ev = (c) => Object.assign({ id: 'p1', codice: '2627-SA-042', competizione: 'SERIE A', round: '12', data: '2026-11-20', ko: '20:45',
   squadraA: 'VENEZIA', squadraB: 'NAPOLI', stato: 'CONFIRMED', modalita: 'REMOTE', attivita: 'MD' }, c);
 const pa = (c) => Object.assign({ id: 'c1', tipo: 'partita', competizione: 'Serie A', round: '12', data: '2026-11-20', orario: '20:45',
-  titolo: 'Venezia-Napoli', progettoId: '', stato: 'assegnato', inviata: false, operatoreId: 'o1', convocazione: '', fine: '' }, c);
+  titolo: 'Venezia-Napoli', progettoId: '', stato: 'assegnato', inviata: false, operatoreId: 'o1', convocazione: '', fine: '',
+  primaPiattaforma: null, dopoPiattaforma: null }, c);
 
 // ambiente: un evento da creare, una partita libera da collegare, una collegata con KO cambiato, una collegata ad evento annullato
 function prepara({ solaLettura = false, sincronizzato = true, risposta = true, errore = null } = {}) {
@@ -192,4 +193,26 @@ test('riquadro: la data della riga passa da DO.esc', async () => {
     await DO.partiteAdmin.esegui([ev({ id: 'p8', competizione: 'UEFA YOUTH LEAGUE' })]);
     assert.ok(box.innerHTML.includes('&lt;b&gt;'));
   } finally { delete global.document; }
+});
+
+test('riquadro: Collega e Crea nuova passano le ore della piattaforma', async () => {
+  const { scritture } = prepara();
+  DO.dati.leggiCompetizioniPiattaforma = async () => [{ nome: 'SERIE A', nomeDisponibilita: '', orePrima: 3, oreDopo: 2.5 }];
+  DO.avviso = () => {};
+  DO.admin.eventi = [pa({ id: 'c1', titolo: 'Rennais-Olympiacos', data: '2026-11-24' })];
+  const dubbio = ev({ id: 'p7', squadraA: 'STADE RENNAIS', squadraB: 'OLYMPIACOS', data: '2026-11-24' });
+  DO.admin.solaLettura = true;
+  await DO.partiteAdmin.esegui([dubbio]);
+  DO.admin.solaLettura = false;
+  await DO.partiteAdmin.clic({ dataset: { azione: 'collega', id: 'p7|c1' }, disabled: false });
+  const collega = scritture.find((s) => s[0] === 'aggiorna' && s[1] === 'c1');
+  assert.equal(collega[3].primaPiattaforma, 3);
+  assert.equal(collega[3].dopoPiattaforma, 2.5);
+  DO.admin.solaLettura = true;
+  await DO.partiteAdmin.esegui([dubbio]);
+  DO.admin.solaLettura = false;
+  await DO.partiteAdmin.clic({ dataset: { azione: 'crea', id: 'p7' }, disabled: false });
+  const crea = scritture.find((s) => s[0] === 'crea' && s[1] === 'p7');
+  assert.equal(crea[2].primaPiattaforma, 3);
+  assert.equal(crea[2].convocazioneCalcolata, '17:45');
 });

@@ -520,16 +520,18 @@
     if (valore && ![...sel.options].some((o) => o.value === valore)) sel.insertAdjacentHTML('beforeend', '<option>' + DO.esc(valore) + '</option>');
   }
 
-  // orari automatici con le regole della competizione scelta: lasciando vuoto il campo si usano questi
+  // orari automatici con le ore della piattaforma salvate sulla partita, altrimenti con le regole della competizione scelta:
+  // lasciando vuoto il campo si usano questi
   function ritrovoAuto() {
     if (!inModifica) return;
     const sup = turno(inModifica);
     const bozza = { tipo: inModifica.tipo, competizione: sup ? DO.mansione(inModifica.tipo) : $('evd-competizione').value, orario: sup ? '' : $('evd-orario').value, convocazione: sup ? $('evd-convocazione').value : '' };
+    if (!sup) Object.assign(bozza, { primaPiattaforma: inModifica.primaPiattaforma, dopoPiattaforma: inModifica.dopoPiattaforma });
     const auto = R.convocazione(bozza, A.regole), fineAuto = R.fine(bozza, A.regole);
     // «(automatico 22:00 del giorno prima)», e anche il ritrovo scritto a mano lo dice se è della sera prima
-    $('evd-ritrovo-auto').textContent = sup || A.solaLettura ? '' : R.notaRitrovo(bozza.orario, auto, $('evd-convocazione').value);
+    $('evd-ritrovo-auto').textContent = sup || A.solaLettura ? '' : R.notaRitrovo(bozza.orario, auto, $('evd-convocazione').value, typeof bozza.primaPiattaforma === 'number');
     $('evd-convocazione').placeholder = auto;
-    $('evd-fine-auto').textContent = fineAuto && !A.solaLettura ? '(automatica ' + fineAuto + ')' : '';
+    $('evd-fine-auto').textContent = A.solaLettura ? '' : R.notaFine(fineAuto, typeof bozza.dopoPiattaforma === 'number');
     $('evd-fine').placeholder = fineAuto;
   }
   $('evd-orario').addEventListener('input', ritrovoAuto);

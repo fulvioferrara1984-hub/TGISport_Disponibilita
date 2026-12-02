@@ -528,6 +528,10 @@
     if (e.building !== undefined) campi.building = String(e.building).slice(0, 20);
     // ID dell'evento della piattaforma a cui la partita è legata: assente = partita non collegata
     if (e.progettoId) campi.progettoId = String(e.progettoId).slice(0, 40);
+    // ore prima e dopo della piattaforma scritte dal giro (numero o null); assenti = partita mai toccata dal giro dalla v47: restano assenti
+    const ore = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+    if (e.primaPiattaforma !== undefined) campi.primaPiattaforma = ore(e.primaPiattaforma);
+    if (e.dopoPiattaforma !== undefined) campi.dopoPiattaforma = ore(e.dopoPiattaforma);
     return campi;
   }
 
@@ -781,7 +785,10 @@
       const d = await F.getDoc(F.doc(db, 'configurazione', 'eventi'));
       if (!d.exists()) return [];
       const lista = (d.data() || {}).competizioni;
-      return (Array.isArray(lista) ? lista : []).map((c) => ({ nome: String((c && c.nome) || ''), nomeDisponibilita: String((c && c.nomeDisponibilita) || '') }));
+      // ore prima e dopo della competizione (spec 2026-12-02-ore-dalla-piattaforma): numero ≥ 0, altrimenti null
+      const ore = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+      return (Array.isArray(lista) ? lista : []).map((c) => ({ nome: String((c && c.nome) || ''), nomeDisponibilita: String((c && c.nomeDisponibilita) || ''),
+        orePrima: ore(c && c.orePrima), oreDopo: ore(c && c.oreDopo) }));
     } catch (e) {
       if (!e || e.code !== 'permission-denied') console.warn('Competizioni della piattaforma non lette:', e && e.message);
       return null;
@@ -816,9 +823,10 @@
       const d = await t.get(rif);
       if (!d.exists()) return;
       const e = d.data();
-      const uguale = ['progettoId', 'data', 'titolo', 'orario', 'inviata', 'stato'].every((k) => {
+      // anche ritrovo e fine scritti a mano: un override scritto mentre gira il giro vince (assenti contano come '')
+      const uguale = ['progettoId', 'data', 'titolo', 'orario', 'inviata', 'stato', 'convocazione', 'fine'].every((k) => {
         const a = atteso || {};
-        if (k === 'progettoId') return (e.progettoId || '') === (a.progettoId || '');
+        if (k === 'progettoId' || k === 'convocazione' || k === 'fine') return (e[k] || '') === (a[k] || '');
         if (k === 'inviata') return !!e.inviata === !!a.inviata;
         return e[k] === a[k];
       });

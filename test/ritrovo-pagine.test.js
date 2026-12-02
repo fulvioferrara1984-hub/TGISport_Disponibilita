@@ -50,3 +50,10 @@ test('versione 46 su tutte e due le pagine', () => {
     assert.match(leggi(f), /\?v=46/);
   }
 });
+
+test('finestra della partita: ore dalla piattaforma nel ritrovo automatico', () => {
+  const js = leggi('app/convocazioni.js');
+  assert.match(js, /primaPiattaforma: inModifica\.primaPiattaforma/);
+  assert.match(js, /dopoPiattaforma: inModifica\.dopoPiattaforma/);
+  assert.match(js, /R\.notaFine\(/);
+});
