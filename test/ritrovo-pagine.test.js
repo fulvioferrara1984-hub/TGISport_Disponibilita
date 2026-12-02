@@ -44,9 +44,16 @@ test('elenco sul telefono: il ritrovo con il giorno va a capo nella colonna stre
   assert.match(telefono, /\.ev-ora small\.ritrovo-giorno\s*\{[^}]*white-space:\s*normal/);
 });
 
-test('versione 46 su tutte e due le pagine', () => {
+test('versione 47 su tutte e due le pagine', () => {
   for (const f of ['index.html', 'admin.html']) {
-    assert.doesNotMatch(leggi(f), /\?v=45/);
-    assert.match(leggi(f), /\?v=46/);
+    assert.doesNotMatch(leggi(f), /\?v=46/);
+    assert.match(leggi(f), /\?v=47/);
   }
+});
+
+test('finestra della partita: ore dalla piattaforma nel ritrovo automatico', () => {
+  const js = leggi('app/convocazioni.js');
+  assert.match(js, /primaPiattaforma: inModifica\.primaPiattaforma/);
+  assert.match(js, /dopoPiattaforma: inModifica\.dopoPiattaforma/);
+  assert.match(js, /R\.notaFine\(/);
 });

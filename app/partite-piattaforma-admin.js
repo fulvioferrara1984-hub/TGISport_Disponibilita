@@ -113,13 +113,13 @@
       const [idEv, idPa] = id.split('|');
       const d = dubbi.find((x) => x.evento.id === idEv), c = d && d.candidate.find((p) => p.id === idPa);
       if (!c) return;
-      const col = P.collegamento(c, d.evento, A.regole, DO.oggi());
+      const col = P.collegamento(c, d.evento, A.regole, DO.oggi(), P.orePiattaforma(d.evento, competizioni));
       scrivi = () => D.aggiornaDallaPiattaforma(c.id, P.atteso(c), col.campi, col.nota);
       togli = () => { dubbi = dubbi.filter((x) => x !== d); };
     } else if (azione === 'crea') {
       const d = dubbi.find((x) => x.evento.id === id), nome = d && P.nomeCompetizione(d.evento, competizioni, A.regole);
       if (!d || !nome) return;
-      scrivi = () => D.creaPartitaPiattaforma(d.evento.id, P.partitaDa(d.evento, nome, A.regole), P.NOTE.creata(d.evento.codice));
+      scrivi = () => D.creaPartitaPiattaforma(d.evento.id, P.partitaDa(d.evento, nome, A.regole, P.orePiattaforma(d.evento, competizioni)), P.NOTE.creata(d.evento.codice));
       togli = () => { dubbi = dubbi.filter((x) => x !== d); };
     } else if (azione === 'scollega') {
       const r = daRivedere.find((x) => x.partita.id === id);

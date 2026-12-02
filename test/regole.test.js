@@ -675,3 +675,38 @@ test('storiaContrattiPulita: tiene «da sempre» (dal vuoto) e le date, scarta i
   assert.deepEqual(R.storiaContrattiPulita(undefined), []);
   assert.deepEqual([R.giornoContratto('2026-09-01'), R.giornoContratto('x'), R.giornoContratto(undefined)], ['2026-09-01', '', '']);
 });
+
+// ---- ore prima e dopo dalla piattaforma (spec 2026-12-02-ore-dalla-piattaforma) ----
+test('ore della piattaforma: ritrovo e fine dalla partita, prima di quelle della competizione', () => {
+  const p = { tipo: 'partita', competizione: 'Serie A', data: '2026-12-20', orario: '20:45', convocazione: '', fine: '' };
+  assert.equal(R.convocazione(Object.assign({}, p, { primaPiattaforma: 3, dopoPiattaforma: 2.5 }), regole), '17:45');
+  assert.equal(R.fine(Object.assign({}, p, { primaPiattaforma: 3, dopoPiattaforma: 2.5 }), regole), '23:15');
+  // null o assente: ore della competizione
+  assert.equal(R.convocazione(Object.assign({}, p, { primaPiattaforma: null, dopoPiattaforma: null }), regole), '16:45');
+  assert.equal(R.fine(p, regole), '22:45');
+  // a mano vince sempre
+  assert.equal(R.convocazione(Object.assign({}, p, { primaPiattaforma: 3, convocazione: '15:00' }), regole), '15:00');
+  assert.equal(R.fine(Object.assign({}, p, { dopoPiattaforma: 2.5, fine: '23:59' }), regole), '23:59');
+});
+
+test('ore della piattaforma: mezzanotte e decimali', () => {
+  const p = { tipo: 'partita', competizione: 'Serie A', data: '2026-12-20', orario: '01:00', convocazione: '', fine: '', primaPiattaforma: 4, dopoPiattaforma: 2 };
+  assert.equal(R.convocazione(p, regole), '21:00');
+  assert.equal(R.intervallo(p, regole).inizio, 21 * 60 - 1440);
+  assert.equal(R.convocazione(Object.assign({}, p, { orario: '20:45', primaPiattaforma: 2.1 }), regole), '18:39');
+});
+
+test('ore della piattaforma: i turni remoti le ignorano', () => {
+  const t = { tipo: 'supervisione', data: '2026-12-20', orario: '', convocazione: '10:00', fine: '', primaPiattaforma: 1, dopoPiattaforma: 1 };
+  assert.equal(R.fine(t, regole), R.fine(Object.assign({}, t, { primaPiattaforma: undefined, dopoPiattaforma: undefined }), regole));
+  assert.equal(R.fine(t, regole), '16:00');
+});
+
+test('notaRitrovo e notaFine dicono se le ore vengono dalla piattaforma', () => {
+  assert.equal(R.notaRitrovo('20:45', '17:45', '', true), '(automatico 17:45, ore dalla piattaforma)');
+  assert.equal(R.notaRitrovo('02:00', '22:00', '', true), '(automatico 22:00 del giorno prima, ore dalla piattaforma)');
+  assert.equal(R.notaRitrovo('20:45', '16:45', ''), '(automatico 16:45)');
+  assert.equal(R.notaFine('23:15', true), '(automatica 23:15, ore dalla piattaforma)');
+  assert.equal(R.notaFine('22:45'), '(automatica 22:45)');
+  assert.equal(R.notaFine(''), '');
+});
