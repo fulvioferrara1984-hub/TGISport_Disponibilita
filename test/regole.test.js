@@ -60,8 +60,31 @@ test('sovrapposti', () => {
   assert.equal(R.sovrapposti(p('15:00'), p('20:45', '2026-10-18'), regole), false);
 });
 
-test('il notturno resta calcolato sul ritrovo', () => {
-  assert.equal(R.notturno({ competizione: 'Serie A', orario: '02:00' }, regole), true);
+const notte = (campi) => R.notturno(Object.assign({ tipo: 'partita', competizione: 'Serie A', data: '2026-12-01', orario: '', convocazione: '' }, campi), regole);
+test('notturno dal 1/12/2026: conta l\'orario della partita', () => {
+  assert.deepEqual(['21:59', '22:00', '23:30', '01:59', '05:59', '06:00', '08:00'].map((orario) => notte({ orario })),
+    [false, true, true, true, true, false, false]);
+});
+test('notturno fino al 30/11/2026: conta ancora il ritrovo', () => {
+  assert.deepEqual(['23:30', '02:00', '08:00'].map((orario) => notte({ data: '2026-11-30', orario })), [false, true, true]);
+});
+test('notturno dal 1/12/2026: il ritrovo scritto a mano non conta, senza orario mai notturno', () => {
+  assert.equal(notte({ data: '2026-12-05', orario: '23:30', convocazione: '19:30' }), true);
+  assert.equal(notte({ data: '2026-12-05', orario: '20:45', convocazione: '23:00' }), false);
+  assert.equal(notte({ data: '2026-12-05', orario: '', convocazione: '23:00' }), false);
+  assert.equal(notte({ data: '2026-11-28', orario: '', convocazione: '23:00' }), true);
+});
+test('notturno: data vuota segue la regola nuova', () => {
+  assert.equal(notte({ data: '', orario: '23:30' }), true);
+});
+test('notturno: Remote TL e Support contano dall\'inizio del turno, prima e dopo il 1/12', () => {
+  const t = (tipo, data, inizio) => notte({ tipo, competizione: '', data, orario: '', convocazione: inizio });
+  assert.deepEqual([t('supervisione', '2026-12-05', '22:00'), t('support', '2026-12-05', '10:00'), t('supervisione', '2026-11-20', '23:00')], [true, false, true]);
+});
+test('gettone: dal 1/12/2026 il notturno segue l\'orario della partita, novembre resta com\'era', () => {
+  const g = (data, orario) => { const x = R.gettone({ tipo: 'partita', competizione: 'Serie A', data, orario, convocazione: '' }, { contratto: 'P.IVA' }, regole); return [x.tipo, x.importo]; };
+  assert.deepEqual([g('2026-12-01', '23:30'), g('2026-12-01', '08:00'), g('2026-11-30', '23:30'), g('2026-11-30', '08:00')],
+    [['notturno', 210], ['diurno', 140], ['diurno', 140], ['notturno', 210]]);
 });
 
 test('competizioni salvate senza orari: si completano con i valori usati finora', () => {

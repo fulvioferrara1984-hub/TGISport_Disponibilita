@@ -13,10 +13,10 @@
     anticipoOre: 4,          // convocazione = orario dell'evento meno queste ore
     fineOre: 2,              // fine turno = orario dell'evento più queste ore
     durataSupervisioneOre: 6, // fine della supervisione = ritrovo più queste ore
-    notteDa: '22:00',        // convocazioni da quest'ora…
+    notteDa: '22:00',        // partite da quest'ora…
     notteA: '06:00',         // …a quest'ora sono notturne
     sport: ['Calcio', 'Basket', 'Tennis', 'Volley', 'Rugby', 'Football Americano', 'Baseball', 'Cricket', 'Hockey su Prato', 'Hockey su Ghiaccio', 'Boxing'],
-    // compenso: diurno (notturno se il ritrovo è di notte), notturno, maggiorato, dimezzato (metà del diurno)
+    // compenso: diurno (notturno se la partita è di notte), notturno, maggiorato, dimezzato (metà del diurno)
     competizioni: [
       ['Serie A', 'Calcio'], ['Coppa Italia', 'Calcio'], ['Supercoppa Italiana', 'Calcio'], ['Ligue 1', 'Calcio'],
       ['Champions League', 'Calcio', true], ['Europa League', 'Calcio', true], ['Conference League', 'Calcio', true],
@@ -178,8 +178,12 @@
     return '(automatico ' + auto + sera(auto) + ')' + (manuale && sera(manuale) ? ' · ' + manuale + sera(manuale) : '');
   }
 
+  // dalle partite di questo giorno il notturno guarda l'orario della partita; prima, e per i turni remoti, il ritrovo
+  const NOTTE_SU_ORARIO_DAL = '2026-12-01';
   function notturno(e, regole) {
-    const r = complete(regole), c = minuti(convocazione(e, r));
+    const r = complete(regole);
+    const sulRitrovo = DO.turnoRemoto(e.tipo) || (e.data && e.data < NOTTE_SU_ORARIO_DAL);
+    const c = minuti(sulRitrovo ? convocazione(e, r) : e.orario);
     if (c === null) return false;
     const da = minuti(r.notteDa), a = minuti(r.notteA);
     return da > a ? c >= da || c < a : c >= da && c < a;
@@ -452,7 +456,7 @@
   function gettone(e, operatore, regole) {
     const r = regoleDel(regole, e.data);
     const t = r.tariffe[contrattoDel(operatore, e.data)] || null;
-    // ordine: maggiorato sull'evento, poi il tipo della competizione; «diurno» diventa notturno se il ritrovo è di notte
+    // ordine: maggiorato sull'evento, poi il tipo della competizione; «diurno» diventa notturno se la partita è di notte
     const comp = compensoCompetizione(competizioneDi(e), r);
     let tipo = 'diurno';
     if (e.gettone === 'maggiorato' || comp === 'maggiorato') tipo = 'maggiorato';

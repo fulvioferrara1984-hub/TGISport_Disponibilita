@@ -118,7 +118,7 @@
       // colore: quello scelto oppure automatico (calcolato dal nome); «Auto» torna all'automatico
       + '<span class="colore-comp' + (c.colore ? '' : ' auto') + '"><input type="color" data-campo="colore" value="' + R.coloreCompetizione(c.nome, { competizioni: [c] }) + '" title="Colore nelle Convocazioni" aria-label="Colore">'
       + '<button type="button" class="link" data-auto="' + i + '" title="Colore automatico"' + (c.colore ? '' : ' hidden') + '>Auto</button></span>'
-      // tipo di compenso della competizione (Diurno = notturno da solo se il ritrovo è di notte)
+      // tipo di compenso della competizione (Diurno = notturno da solo se la partita è di notte)
       + '<select data-campo="compenso" aria-label="Compenso" title="Compenso">' + Object.keys(R.TIPI).map((k) => '<option value="' + k + '"' + (k === (c.compenso || 'diurno') ? ' selected' : '') + '>'
         + (k === 'dimezzato' ? 'Dimezzato' : R.TIPI[k]) + '</option>').join('') + '</select>'
       + (c.mansione ? '<span></span>' : '<button type="button" class="icona" data-togli="' + i + '" aria-label="Togli">✕</button>') + '</li>').join('');
