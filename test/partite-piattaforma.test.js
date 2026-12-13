@@ -19,8 +19,8 @@ const pa = (c) => Object.assign({ id: 'c1', tipo: 'partita', competizione: 'Seri
   // partita «dopo il rilascio» della v47: ore della piattaforma già scritte (null = la piattaforma non le ha)
   primaPiattaforma: null, dopoPiattaforma: null }, c);
 
-test('finestra: 35 giorni compreso oggi', () => {
-  assert.deepEqual(P.finestra('2026-11-06'), { da: '2026-11-06', a: '2026-12-10' });
+test('finestra: 60 giorni compreso oggi', () => {
+  assert.deepEqual(P.finestra('2026-11-06'), { da: '2026-11-06', a: '2027-01-04' });
 });
 
 test('nomeCompetizione', () => {
@@ -135,14 +135,30 @@ test('giro: crea l\'evento senza partite', () => {
 });
 
 test('giro: bordi della finestra', () => {
-  assert.equal(giro({ progetti: [ev({ data: '2026-12-10' })] }).crea.length, 1);
-  assert.equal(giro({ progetti: [ev({ data: '2026-12-11' })] }).crea.length, 0);
+  assert.equal(giro({ progetti: [ev({ data: '2027-01-04' })] }).crea.length, 1);
+  assert.equal(giro({ progetti: [ev({ data: '2027-01-05' })] }).crea.length, 0);
   assert.equal(giro({ progetti: [ev({ data: '2026-11-05' })] }).crea.length, 0);
 });
 
 test('giro: esclusi', () => {
   [{ modalita: 'ON-SITE' }, { modalita: 'FLYKIT' }, { modalita: 'TBC' }, { stato: 'TBC' }, { stato: 'CANCELLED' }, { attivita: 'MD-1' }]
     .forEach((c) => vuote(giro({ progetti: [ev(c)] })));
+});
+
+test('giro: evento senza orario: niente partita, dubbio o competizione sconosciuta finché il KO non arriva', () => {
+  ['', null, undefined, 'TBC'].forEach((ko) => {
+    vuote(giro({ progetti: [ev({ ko })] }));
+    vuote(giro({ progetti: [ev({ ko, squadraA: 'STADE RENNAIS', squadraB: 'OLYMPIACOS' })], partite: [lib({ titolo: 'Rennais-Olympiacos' })] }));
+    vuote(giro({ progetti: [ev({ ko, competizione: 'UEFA YOUTH LEAGUE' })] }));
+  });
+  assert.equal(giro({ progetti: [ev({ ko: '18:00' })] }).crea[0].campi.orario, '18:00');
+});
+
+test('giro: evento senza orario: una partita già in Disponibilità con le stesse squadre si collega e tiene il suo orario', () => {
+  const a = giro({ progetti: [ev({ ko: '' })], partite: [lib()] });
+  assert.equal(a.collega.length, 1);
+  assert.equal(a.collega[0].campi.progettoId, 'p1');
+  assert.equal('orario' in a.collega[0].campi, false);
 });
 
 test('giro: già iniziata non si crea', () => {
