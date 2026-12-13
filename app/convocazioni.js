@@ -72,7 +72,7 @@
     if (rimesse) DO.avviso(plurale(rimesse, 'convocazione da rimandare', 'convocazioni da rimandare') + ': building cambiato nella piattaforma.', 'ok', 8000);
   }
 
-  // Lettura della piattaforma (una tantum, mai in ascolto): gli eventi della finestra dei prossimi 35 giorni (per il giro delle partite
+  // Lettura della piattaforma (una tantum, mai in ascolto): gli eventi della finestra dei prossimi 60 giorni (per il giro delle partite
   // remote e per il building) e, con leggiProgettiDelleDate, i soli giorni di giorniExtra oltre la finestra (building delle partite
   // più avanti). Una lettura non riuscita (null) non vuol dire che gli eventi non ci sono: niente unione, niente controllo, niente giro.
   // Il giro parte solo se la finestra è stata letta. Dice cosa è riuscito, e per quali giorni extra.

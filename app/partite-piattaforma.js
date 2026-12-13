@@ -4,7 +4,7 @@
 (function (DO) {
   'use strict';
 
-  const GIORNI = 35;
+  const GIORNI = 60;
   const testo = (v) => String(v == null ? '' : v).trim();
   const norm = (s) => DO.building.normalizza(s);
   const gm = (iso) => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');

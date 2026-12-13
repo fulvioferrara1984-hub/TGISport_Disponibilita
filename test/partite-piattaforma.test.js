@@ -19,8 +19,8 @@ const pa = (c) => Object.assign({ id: 'c1', tipo: 'partita', competizione: 'Seri
   // partita «dopo il rilascio» della v47: ore della piattaforma già scritte (null = la piattaforma non le ha)
   primaPiattaforma: null, dopoPiattaforma: null }, c);
 
-test('finestra: 35 giorni compreso oggi', () => {
-  assert.deepEqual(P.finestra('2026-11-06'), { da: '2026-11-06', a: '2026-12-10' });
+test('finestra: 60 giorni compreso oggi', () => {
+  assert.deepEqual(P.finestra('2026-11-06'), { da: '2026-11-06', a: '2027-01-04' });
 });
 
 test('nomeCompetizione', () => {
@@ -135,8 +135,8 @@ test('giro: crea l\'evento senza partite', () => {
 });
 
 test('giro: bordi della finestra', () => {
-  assert.equal(giro({ progetti: [ev({ data: '2026-12-10' })] }).crea.length, 1);
-  assert.equal(giro({ progetti: [ev({ data: '2026-12-11' })] }).crea.length, 0);
+  assert.equal(giro({ progetti: [ev({ data: '2027-01-04' })] }).crea.length, 1);
+  assert.equal(giro({ progetti: [ev({ data: '2027-01-05' })] }).crea.length, 0);
   assert.equal(giro({ progetti: [ev({ data: '2026-11-05' })] }).crea.length, 0);
 });
 
