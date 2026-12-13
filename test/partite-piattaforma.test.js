@@ -145,6 +145,22 @@ test('giro: esclusi', () => {
     .forEach((c) => vuote(giro({ progetti: [ev(c)] })));
 });
 
+test('giro: evento senza orario: niente partita, dubbio o competizione sconosciuta finché il KO non arriva', () => {
+  ['', null, undefined, 'TBC'].forEach((ko) => {
+    vuote(giro({ progetti: [ev({ ko })] }));
+    vuote(giro({ progetti: [ev({ ko, squadraA: 'STADE RENNAIS', squadraB: 'OLYMPIACOS' })], partite: [lib({ titolo: 'Rennais-Olympiacos' })] }));
+    vuote(giro({ progetti: [ev({ ko, competizione: 'UEFA YOUTH LEAGUE' })] }));
+  });
+  assert.equal(giro({ progetti: [ev({ ko: '18:00' })] }).crea[0].campi.orario, '18:00');
+});
+
+test('giro: evento senza orario: una partita già in Disponibilità con le stesse squadre si collega e tiene il suo orario', () => {
+  const a = giro({ progetti: [ev({ ko: '' })], partite: [lib()] });
+  assert.equal(a.collega.length, 1);
+  assert.equal(a.collega[0].campi.progettoId, 'p1');
+  assert.equal('orario' in a.collega[0].campi, false);
+});
+
 test('giro: già iniziata non si crea', () => {
   assert.equal(giro({ progetti: [ev({ data: OGGI, ko: '09:00' })] }).crea.length, 0);
 });

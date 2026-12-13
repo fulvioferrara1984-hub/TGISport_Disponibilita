@@ -204,6 +204,8 @@
         stesse.forEach((p) => az.collega.push(Object.assign({ partita: p, evento: e }, collegamento(p, e, regole, oggi, ore))));
         return;
       }
+      // senza orario non si può convocare (le disponibilità possono essere parziali): l'evento aspetta fuori finché il KO non arriva
+      if (R.minuti(e.ko) === null) return;
       const nome = nomeCompetizione(e, competizioniPiattaforma, regole);
       if (stesse.length) return az.dubbi.push({ evento: e, candidate: stesse });
       if (nome) {
