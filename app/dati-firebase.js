@@ -787,8 +787,10 @@
       const lista = (d.data() || {}).competizioni;
       // ore prima e dopo della competizione (spec 2026-12-02-ore-dalla-piattaforma): numero ≥ 0, altrimenti null
       const ore = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+      // richiesta di creare la competizione anche qui (spec 2026-12-16, v49): validata da partite-piattaforma.js, letto al momento della chiamata
+      const P = DO.partitePiattaforma;
       return (Array.isArray(lista) ? lista : []).map((c) => ({ nome: String((c && c.nome) || ''), nomeDisponibilita: String((c && c.nomeDisponibilita) || ''),
-        orePrima: ore(c && c.orePrima), oreDopo: ore(c && c.oreDopo) }));
+        orePrima: ore(c && c.orePrima), oreDopo: ore(c && c.oreDopo), creaInDisponibilita: P && P.richiestaDa ? P.richiestaDa(c && c.creaInDisponibilita) : null }));
     } catch (e) {
       if (!e || e.code !== 'permission-denied') console.warn('Competizioni della piattaforma non lette:', e && e.message);
       return null;

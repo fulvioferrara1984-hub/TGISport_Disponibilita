@@ -537,3 +537,58 @@ test('competizione rinominata nella piattaforma: le ore salvate restano, niente 
   const n = P.partitaDa(ev(), 'Serie A', REGOLE, P.orePiattaforma(ev(), rinominata));
   assert.deepEqual([n.primaPiattaforma, n.dopoPiattaforma], [null, null]);
 });
+
+// ---------- competizioni richieste dalla piattaforma (spec 2026-12-16, v49) ----------
+const rich = (nome, chiesta = '2026-12-16T12:00:00.000Z', c = {}) => Object.assign({ nome, sport: 'Calcio', compenso: 'diurno', prima: 4, dopo: 2, chiesta }, c);
+const GREZZE = { sport: ['Calcio', 'Tennis'], competizioni: [{ nome: 'Serie A', alias: ['Serie A TIM'], sport: 'Calcio', prima: 4, dopo: 2 }] };
+
+test('competizioniDaCreare: crea la nuova con lo sport dell\'elenco e registra la richiesta', () => {
+  const r = P.competizioniDaCreare([{ nome: 'SUPERCOPPA ITALIANA', creaInDisponibilita: rich('Supercoppa Italiana') }], GREZZE);
+  assert.deepEqual(r.nuove, [{ nome: 'Supercoppa Italiana', sport: 'Calcio', compenso: 'diurno', prima: 4, dopo: 2, colore: '', alias: [] }]);
+  assert.deepEqual(r.registro, ['2026-12-16T12:00:00.000Z|supercoppaitaliana']);
+});
+
+test('competizioniDaCreare: sport fuori elenco → vuoto', () => {
+  assert.equal(P.competizioniDaCreare([{ nome: 'X', creaInDisponibilita: rich('X', undefined, { sport: 'Curling' }) }], GREZZE).nuove[0].sport, '');
+});
+
+test('competizioniDaCreare: niente se già registrata, se esiste per nome o alias, se è una mansione, se non c\'è richiesta', () => {
+  const registrata = Object.assign({}, GREZZE, { richiestePiattaforma: ['2026-12-16T12:00:00.000Z|bjkc'] });
+  assert.equal(P.competizioniDaCreare([{ nome: 'BJKC', creaInDisponibilita: rich('Bjkc') }], registrata), null);
+  assert.equal(P.competizioniDaCreare([{ nome: 'SERIE A TIM', creaInDisponibilita: rich('SERIE A TIM') }], GREZZE), null);
+  assert.equal(P.competizioniDaCreare([{ nome: 'RTL', creaInDisponibilita: rich('remote tl') }], GREZZE), null);
+  assert.equal(P.competizioniDaCreare([{ nome: 'A', creaInDisponibilita: null }], GREZZE), null);
+});
+
+test('competizioniDaCreare: due richieste con lo stesso nome nello stesso giro → una competizione, due voci nel registro', () => {
+  const r = P.competizioniDaCreare([{ nome: 'SUPERCOPPA', creaInDisponibilita: rich('Supercoppa Italiana', 'a') },
+    { nome: 'SUPERCOPPA ITALIANA', creaInDisponibilita: rich('SUPERCOPPA ITALIANA', 'b') }], GREZZE);
+  assert.equal(r.nuove.length, 1);
+  assert.deepEqual(r.registro, ['a|supercoppaitaliana', 'b|supercoppaitaliana']);
+});
+
+test('competizioniDaCreare: una richiesta già esistente si registra solo insieme a una creazione', () => {
+  const r = P.competizioniDaCreare([{ nome: 'SERIE A', creaInDisponibilita: rich('Serie A', 's') }, { nome: 'X', creaInDisponibilita: rich('X', 'x') }], GREZZE);
+  assert.deepEqual(r.nuove.map((c) => c.nome), ['X']);
+  assert.deepEqual(r.registro, ['s|seriea', 'x|x']);
+});
+
+test('competizioniDaCreare: registro al massimo 500 voci, si tolgono le più vecchie', () => {
+  const pieno = Object.assign({}, GREZZE, { richiestePiattaforma: Array.from({ length: 500 }, (_, i) => 'v' + i) });
+  const r = P.competizioniDaCreare([{ nome: 'X', creaInDisponibilita: rich('X', 'n') }], pieno);
+  assert.equal(r.registro.length, 500);
+  assert.deepEqual([r.registro[0], r.registro[499]], ['v1', 'n|x']);
+});
+
+test('competizioniDaCreare: regole senza competizioni salvate → confronta con le predefinite', () => {
+  assert.equal(P.competizioniDaCreare([{ nome: 'COPPA ITALIA', creaInDisponibilita: rich('Coppa Italia') }], {}), null);
+});
+
+test('richiestaDa: come competizioniGiro della piattaforma', () => {
+  assert.deepEqual(P.richiestaDa({ nome: ' Supercoppa Italiana ', sport: 'Calcio', compenso: 'boh', prima: 13, dopo: -1, chiesta: 'c', da: 'x@y.it' }),
+    { nome: 'Supercoppa Italiana', sport: 'Calcio', compenso: 'diurno', prima: 4, dopo: 2, chiesta: 'c' });
+  assert.equal(P.richiestaDa({ nome: 'A' }), null);
+  for (const r of [{ nome: '', chiesta: 'x' }, { nome: 'X'.repeat(81), chiesta: 'x' }, 'no', null]) assert.equal(P.richiestaDa(r), null);
+});
+
+test('chiaveRichiesta', () => assert.equal(P.chiaveRichiesta({ chiesta: '2026-12-16T12:00:00.000Z', nome: 'Supercoppa Italiana' }), '2026-12-16T12:00:00.000Z|supercoppaitaliana'));

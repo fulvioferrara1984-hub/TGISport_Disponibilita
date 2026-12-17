@@ -58,6 +58,47 @@
     return { prima: scegli(evento && evento.orePrima, voce && voce.orePrima), dopo: scegli(evento && evento.oreDopo, voce && voce.oreDopo) };
   }
 
+  // ---------- competizioni richieste dalla piattaforma (spec 2026-12-16-competizioni-crea-elimina, v49) ----------
+  // Richiesta creaInDisponibilita di una competizione della piattaforma: { nome, sport, compenso, prima, dopo, chiesta } o null.
+  // Le stesse regole di richiestaGiro della piattaforma (src/logica/competizioniGiro.ts): se cambiano, vanno cambiate in tutti e due.
+  const COMPENSI_RICHIESTA = ['diurno', 'notturno', 'maggiorato', 'dimezzato'];
+  const oreRichiesta = (v, predefinita) => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= MAX_ORE ? v : predefinita);
+  function richiestaDa(v) {
+    if (!v || typeof v !== 'object') return null;
+    const nome = typeof v.nome === 'string' ? v.nome.trim() : '';
+    if (!nome || nome.length > 80 || typeof v.chiesta !== 'string' || !v.chiesta) return null;
+    return { nome, sport: testo(v.sport), compenso: COMPENSI_RICHIESTA.includes(v.compenso) ? v.compenso : 'diurno',
+      prima: oreRichiesta(v.prima, 4), dopo: oreRichiesta(v.dopo, 2), chiesta: v.chiesta };
+  }
+  // chiave di una richiesta eseguita nel registro richiestePiattaforma (la legge anche la piattaforma: contratto tra le due app)
+  const chiaveRichiesta = (r) => r.chiesta + '|' + norm(r.nome);
+  const MAX_REGISTRO = 500;
+
+  // Competizioni da aggiungere alle regole (regoleGrezze: il documento impostazioni/regole com'è salvato) per le richieste della
+  // piattaforma non ancora eseguite: { nuove, registro } o null se non c'è nulla da creare. Ogni richiesta si esegue una volta sola
+  // (anche se poi un supervisore toglie la competizione); una il cui nome esiste già (nome o nome precedente) non crea nulla e si
+  // registra solo insieme a una creazione; due richieste con lo stesso nome nello stesso giro creano una competizione sola.
+  function competizioniDaCreare(competizioniPiattaforma, regoleGrezze) {
+    const grezze = regoleGrezze || {};
+    const r = DO.regole.complete(grezze);
+    const registro = Array.isArray(grezze.richiestePiattaforma) ? grezze.richiestePiattaforma.filter((x) => typeof x === 'string') : [];
+    const sport = Array.isArray(r.sport) ? r.sport : [];
+    const presi = new Set();
+    r.competizioni.forEach((c) => [c.nome].concat(c.mansione ? [] : c.alias || []).forEach((n) => presi.add(norm(n))));
+    const nuove = [], chiavi = [];
+    (Array.isArray(competizioniPiattaforma) ? competizioniPiattaforma : []).forEach((c) => {
+      const q = richiestaDa(c && c.creaInDisponibilita);
+      if (!q) return;
+      const k = chiaveRichiesta(q);
+      if (registro.includes(k) || chiavi.includes(k)) return;
+      chiavi.push(k);
+      if (presi.has(norm(q.nome))) return;
+      presi.add(norm(q.nome));
+      nuove.push({ nome: q.nome, sport: sport.includes(q.sport) ? q.sport : '', compenso: q.compenso, prima: q.prima, dopo: q.dopo, colore: '', alias: [] });
+    });
+    return nuove.length ? { nuove, registro: registro.concat(chiavi).slice(-MAX_REGISTRO) } : null;
+  }
+
   const titoloPiattaforma = (evento) => {
     const a = testo(evento.squadraA), b = testo(evento.squadraB);
     return a || b ? a + ' – ' + b : testo(evento.competizione);
@@ -252,5 +293,5 @@
   // Partite in memoria con sopra i campi appena scritti dal giro (scritte: { id: campi }), senza aspettare l'ascolto
   const conScritte = (eventi, scritte) => eventi.map((e) => (scritte && scritte[e.id] ? Object.assign({}, e, scritte[e.id]) : e));
 
-  DO.partitePiattaforma = { GIORNI, finestra, nomeCompetizione, orePiattaforma, titoloPiattaforma, partitaDa, allineamento, collegamento, daRileggere, atteso, puoScrivere, testoAvviso, giro, conScritte, NOTE };
+  DO.partitePiattaforma = { GIORNI, finestra, nomeCompetizione, richiestaDa, chiaveRichiesta, competizioniDaCreare, orePiattaforma, titoloPiattaforma, partitaDa, allineamento, collegamento, daRileggere, atteso, puoScrivere, testoAvviso, giro, conScritte, NOTE };
 })(window.DO = window.DO || {});

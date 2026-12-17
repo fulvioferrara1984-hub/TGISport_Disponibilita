@@ -14,6 +14,8 @@ require('../app/onsite.js');
 require('../app/regole.js');
 require('../app/richieste-evento.js');
 require('../app/messaggi.js');
+require('../app/building.js');
+require('../app/partite-piattaforma.js');
 require('../app/dati-firebase.js');
 const DO = window.DO, FB = DO.firebase;
 
@@ -620,10 +622,12 @@ test('competizioni della piattaforma: documento assente → [], errore → null'
   DO.avviaPagina('admin', () => {});
   await FB.utente();
   assert.deepEqual(await FB.leggiCompetizioniPiattaforma(), []);
-  const { FB: FP } = archivioNuovo(SUP, { getDoc: async (rif) => ({ exists: () => true, data: () => ({ competizioni: [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', orePrima: 3, oreDopo: 2.5, x: 1 }, { nome: 'Cup', orePrima: '4', oreDopo: -1 }] }) }) });
+  const richiesta = { nome: 'Cup', sport: 'Calcio', compenso: 'notturno', prima: 3, dopo: 1, chiesta: '2026-12-16T12:00:00.000Z', da: 'a@b.it' };
+  const { FB: FP } = archivioNuovo(SUP, { getDoc: async (rif) => ({ exists: () => true, data: () => ({ competizioni: [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', orePrima: 3, oreDopo: 2.5, x: 1 }, { nome: 'Cup', orePrima: '4', oreDopo: -1, creaInDisponibilita: richiesta }] }) }) });
   DO.avviaPagina('admin', () => {});
   await FP.utente();
-  assert.deepEqual(await FP.leggiCompetizioniPiattaforma(), [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', orePrima: 3, oreDopo: 2.5 }, { nome: 'Cup', nomeDisponibilita: '', orePrima: null, oreDopo: null }]);
+  assert.deepEqual(await FP.leggiCompetizioniPiattaforma(), [{ nome: 'L1', nomeDisponibilita: 'Ligue 1', orePrima: 3, oreDopo: 2.5, creaInDisponibilita: null },
+    { nome: 'Cup', nomeDisponibilita: '', orePrima: null, oreDopo: null, creaInDisponibilita: { nome: 'Cup', sport: 'Calcio', compenso: 'notturno', prima: 3, dopo: 1, chiesta: '2026-12-16T12:00:00.000Z' } }]);
   const { FB: FE } = archivioNuovo(SUP, { getDoc: async () => { throw Object.assign(new Error('offline'), { code: 'unavailable' }); } });
   DO.avviaPagina('admin', () => {});
   await FE.utente();
