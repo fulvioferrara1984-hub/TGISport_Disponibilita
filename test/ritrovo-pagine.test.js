@@ -44,10 +44,10 @@ test('elenco sul telefono: il ritrovo con il giorno va a capo nella colonna stre
   assert.match(telefono, /\.ev-ora small\.ritrovo-giorno\s*\{[^}]*white-space:\s*normal/);
 });
 
-test('versione 49 su tutte e due le pagine', () => {
+test('versione 50 su tutte e due le pagine', () => {
   for (const f of ['index.html', 'admin.html']) {
-    assert.doesNotMatch(leggi(f), /\?v=48/);
-    assert.match(leggi(f), /\?v=49/);
+    assert.doesNotMatch(leggi(f), /\?v=49/);
+    assert.match(leggi(f), /\?v=50/);
   }
 });
 
