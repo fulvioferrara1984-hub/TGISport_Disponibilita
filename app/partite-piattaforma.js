@@ -92,7 +92,9 @@
       const k = chiaveRichiesta(q);
       if (registro.includes(k) || chiavi.includes(k)) return;
       chiavi.push(k);
-      if (presi.has(norm(q.nome))) return;
+      // già qui: col nome della richiesta, oppure la competizione della piattaforma è già abbinata (come nomeCompetizione:
+      // nome in Disponibilità, se c'è, altrimenti il suo nome), per esempio una richiesta vecchia rimasta dopo aver scritto il nome giusto
+      if (presi.has(norm(q.nome)) || presi.has(norm(testo(c.nomeDisponibilita) || testo(c.nome)))) return;
       presi.add(norm(q.nome));
       nuove.push({ nome: q.nome, sport: sport.includes(q.sport) ? q.sport : '', compenso: q.compenso, prima: q.prima, dopo: q.dopo, colore: '', alias: [] });
     });

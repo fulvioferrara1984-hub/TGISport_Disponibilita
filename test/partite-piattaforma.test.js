@@ -600,3 +600,9 @@ test('testoAvviso con le competizioni aggiunte dalla piattaforma', () => {
   assert.equal(P.testoAvviso({ create: 2 }), 'Dalla piattaforma: 2 partite create.');
   assert.equal(P.testoAvviso({}, []), '');
 });
+
+test('competizioniDaCreare: niente se la competizione della piattaforma è già abbinata (nome in Disponibilità o nome), anche con una richiesta vecchia', () => {
+  // richiesta salvata con il nome della piattaforma, poi l'admin ha scritto il nome che ha già qui
+  assert.equal(P.competizioniDaCreare([{ nome: 'SERIE A ENILIVE', nomeDisponibilita: 'Serie A', creaInDisponibilita: rich('SERIE A ENILIVE') }], GREZZE), null);
+  assert.equal(P.competizioniDaCreare([{ nome: 'SERIE A TIM', nomeDisponibilita: '', creaInDisponibilita: rich('Altro nome') }], GREZZE), null);
+});
