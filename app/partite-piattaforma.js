@@ -206,7 +206,8 @@
 
   const puoScrivere = (s) => !!s && s.solaLettura === false && s.sincronizzato === true;
 
-  function testoAvviso(n) {
+  // competizioni: nomi delle competizioni aggiunte dalla piattaforma in questo giro (v49), in testa all'avviso
+  function testoAvviso(n, competizioni) {
     const forme = [['create', 'creata', 'create'], ['collegate', 'collegata', 'collegate'], ['aggiornate', 'aggiornata', 'aggiornate'],
       ['rimandate', 'da rimandare', 'da rimandare'], ['annullate', 'annullata', 'annullate'], ['ripristinate', 'ripristinata', 'ripristinate'],
       ['nonRiuscite', 'non riuscita', 'non riuscite']];
@@ -215,7 +216,11 @@
       const v = (n && n[k]) || 0;
       if (v > 0) parti.push(v + ' ' + (parti.length ? '' : v === 1 ? 'partita ' : 'partite ') + (v === 1 ? uno : molti));
     });
-    return parti.length ? 'Dalla piattaforma: ' + parti.join(', ') + '.' : '';
+    const nomi = Array.isArray(competizioni) ? competizioni : [];
+    const elenco = nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' + nomi[nomi.length - 1] : nomi.join('');
+    const comp = nomi.length ? (nomi.length === 1 ? 'competizione ' + elenco + ' aggiunta' : 'competizioni ' + elenco + ' aggiunte') : '';
+    const testi = [comp, parti.join(', ')].filter(Boolean);
+    return testi.length ? 'Dalla piattaforma: ' + testi.join('; ') + '.' : '';
   }
 
   // Confronta gli eventi della piattaforma con le partite della stagione e dice cosa fare; non scrive nulla.

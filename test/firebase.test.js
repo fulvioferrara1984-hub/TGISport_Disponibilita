@@ -645,3 +645,45 @@ test('pulisciEvento conserva progettoId', async () => {
   assert.ok(!('progettoId' in scritte['eventi/b']));
   assert.equal(scritte['eventi/c'].progettoId.length, 40);
 });
+
+// ---------- competizioni richieste dalla piattaforma (v49) ----------
+const RICHIESTA = { nome: 'SUPERCOPPA ITALIANA', creaInDisponibilita: { nome: 'Supercoppa Italiana', sport: 'Calcio', compenso: 'diurno', prima: 4, dopo: 2, chiesta: '2026-12-16T12:00:00.000Z' } };
+
+test('competizioni dalla piattaforma: la transazione aggiunge la competizione e registra la richiesta, senza toccare dal, precedenti e tariffe', async () => {
+  const regole = { dal: '2026-11-15', precedenti: [{ dal: '', tariffe: {} }], tariffe: { 'P.IVA': { diurno: 150 } }, sport: ['Calcio'], competizioni: [{ nome: 'Serie A', sport: 'Calcio', prima: 4, dopo: 2 }] };
+  const arc = archivioTransazioni({ 'impostazioni/regole': regole });
+  const { FB } = archivioNuovo(SUP, arc.extra);
+  DO.avviaPagina('admin', () => {});
+  await FB.utente();
+  const r = await FB.aggiungiCompetizioniPiattaforma([RICHIESTA]);
+  assert.deepEqual(r.nomi, ['Supercoppa Italiana']);
+  assert.equal(arc.scritte.length, 1);
+  assert.deepEqual([arc.scritte[0].tipo, arc.scritte[0].path], ['set', 'impostazioni/regole']);
+  const d = arc.scritte[0].dati;
+  assert.deepEqual([d.dal, d.precedenti, d.tariffe, d.sport], [regole.dal, regole.precedenti, regole.tariffe, regole.sport]);
+  assert.deepEqual(d.competizioni.map((c) => c.nome), ['Serie A', 'Supercoppa Italiana']);
+  assert.deepEqual(d.competizioni[1], { nome: 'Supercoppa Italiana', sport: 'Calcio', compenso: 'diurno', prima: 4, dopo: 2, colore: '', alias: [] });
+  assert.deepEqual(d.richiestePiattaforma, ['2026-12-16T12:00:00.000Z|supercoppaitaliana']);
+  assert.equal(r.regole, d);
+});
+
+test('competizioni dalla piattaforma: regole senza competizioni salvate → si parte dalle predefinite', async () => {
+  const arc = archivioTransazioni({ 'impostazioni/regole': { tariffe: {} } });
+  const { FB } = archivioNuovo(SUP, arc.extra);
+  DO.avviaPagina('admin', () => {});
+  await FB.utente();
+  // Supercoppa Italiana è già tra le predefinite: si chiede una competizione che non c'è
+  await FB.aggiungiCompetizioniPiattaforma([{ nome: 'COPA DEL REY', creaInDisponibilita: Object.assign({}, RICHIESTA.creaInDisponibilita, { nome: 'Copa del Rey' }) }]);
+  const salvate = arc.scritte[0].dati.competizioni;
+  assert.equal(salvate.length, DO.regole.PREDEFINITE.competizioni.length + 1);
+  assert.equal(salvate[salvate.length - 1].nome, 'Copa del Rey');
+});
+
+test('competizioni dalla piattaforma: niente da creare → nessuna scrittura e null', async () => {
+  const arc = archivioTransazioni({ 'impostazioni/regole': { competizioni: [{ nome: 'Supercoppa Italiana' }] } });
+  const { FB } = archivioNuovo(SUP, arc.extra);
+  DO.avviaPagina('admin', () => {});
+  await FB.utente();
+  assert.equal(await FB.aggiungiCompetizioniPiattaforma([RICHIESTA]), null);
+  assert.deepEqual(arc.scritte, []);
+});

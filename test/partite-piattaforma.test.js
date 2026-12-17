@@ -592,3 +592,11 @@ test('richiestaDa: come competizioniGiro della piattaforma', () => {
 });
 
 test('chiaveRichiesta', () => assert.equal(P.chiaveRichiesta({ chiesta: '2026-12-16T12:00:00.000Z', nome: 'Supercoppa Italiana' }), '2026-12-16T12:00:00.000Z|supercoppaitaliana'));
+
+test('testoAvviso con le competizioni aggiunte dalla piattaforma', () => {
+  assert.equal(P.testoAvviso({ create: 1 }, ['Ligue 1']), 'Dalla piattaforma: competizione Ligue 1 aggiunta; 1 partita creata.');
+  assert.equal(P.testoAvviso({}, ['A', 'B']), 'Dalla piattaforma: competizioni A e B aggiunte.');
+  assert.equal(P.testoAvviso({}, ['A', 'B', 'C']), 'Dalla piattaforma: competizioni A, B e C aggiunte.');
+  assert.equal(P.testoAvviso({ create: 2 }), 'Dalla piattaforma: 2 partite create.');
+  assert.equal(P.testoAvviso({}, []), '');
+});
