@@ -406,6 +406,14 @@
     return origine && origine !== nome && !resto.includes(origine) ? resto.concat(origine) : resto;
   }
 
+  // Competizioni arrivate dopo l'apertura della bozza di «Competizioni e sport» (per esempio aggiunte dal giro della piattaforma, v49):
+  // quelle di adesso che non sono nessuno dei nomi che la bozza aveva all'inizio (originiBozza). Nella forma salvata, senza le mansioni.
+  function aggiunteDopo(originiBozza, attuali) {
+    const origini = (originiBozza || []).map((nome) => ({ nome }));
+    return (attuali || []).filter((c) => !c.mansione && !origini.some((o) => stessaCompetizione(o, c)))
+      .map((c) => ({ nome: c.nome, sport: c.sport || '', compenso: c.compenso || 'diurno', prima: c.prima, dopo: c.dopo, colore: c.colore || '', alias: c.alias || [] }));
+  }
+
   // Un nome o alias non può essere anche nome o alias di un'altra competizione
   function aliasInConflitto(competizioni) {
     const visti = {};
@@ -578,6 +586,6 @@
       + (u.drive === 'salvato' ? ' · copia su Drive' : u.drive ? ' · copia su Drive non riuscita: ' + String(u.drive).replace(/^errore: /, '') : '');
   }
 
-  DO.regole = { PREDEFINITE, TIPI, complete, inAttesa, giaIniziato, tariffeDa, leggiPartite, convocazione, fine, intervallo, sovrapposti, conflitto, altriImpegni, impegnato, titoloTurno, orariTurno, elencoTurni, avvisoConflitto, notaRitrovo, notaFine, ricalcoloInvio, numero, righeMese, notturno, competizione, compensoCompetizione, regoleDel, contrattoDel, cambiaCompenso, stessaCompetizione, limitiDal, nuoveRegole, periodiVersioni, aliasDopoRinomina, aliasInConflitto, nuovoContratto, giornoContratto, storiaContrattiPulita, cambiNelPeriodo, datePerContratto, testoNonEliminabile, nomeRuolo, puoFare, sceltaOperatore, assegnabili, competizioneDi, nomeTipo, conta, gettone, euro, stagione, minuti, hhmm, statoPromemoria, statoBackup,
+  DO.regole = { PREDEFINITE, TIPI, complete, inAttesa, giaIniziato, tariffeDa, leggiPartite, convocazione, fine, intervallo, sovrapposti, conflitto, altriImpegni, impegnato, titoloTurno, orariTurno, elencoTurni, avvisoConflitto, notaRitrovo, notaFine, ricalcoloInvio, numero, righeMese, notturno, competizione, compensoCompetizione, regoleDel, contrattoDel, cambiaCompenso, stessaCompetizione, limitiDal, nuoveRegole, periodiVersioni, aliasDopoRinomina, aliasInConflitto, aggiunteDopo, nuovoContratto, giornoContratto, storiaContrattiPulita, cambiNelPeriodo, datePerContratto, testoNonEliminabile, nomeRuolo, puoFare, sceltaOperatore, assegnabili, competizioneDi, nomeTipo, conta, gettone, euro, stagione, minuti, hhmm, statoPromemoria, statoBackup,
     PALETTE, coloreCompetizione, statoCalendario };
 })(window.DO = window.DO || {});

@@ -710,3 +710,15 @@ test('notaRitrovo e notaFine dicono se le ore vengono dalla piattaforma', () => 
   assert.equal(R.notaFine('22:45'), '(automatica 22:45)');
   assert.equal(R.notaFine(''), '');
 });
+
+test('aggiunteDopo: solo le competizioni arrivate dopo l\'apertura della bozza, non le mansioni né quelle tolte o rinominate', () => {
+  const attuali = R.complete({ competizioni: [{ nome: 'Serie A', alias: ['Serie A TIM'] }, { nome: 'Ligue 1' }, { nome: 'Supercoppa Italiana', sport: 'Calcio', prima: 4, dopo: 2 }] }).competizioni;
+  assert.deepEqual(R.aggiunteDopo(['Serie A TIM', 'Ligue 1', 'Remote TL', 'Remote Support'], attuali).map((c) => c.nome), ['Supercoppa Italiana']);
+  assert.deepEqual(R.aggiunteDopo(['Serie A', 'Ligue 1', 'Supercoppa Italiana'], attuali), []);
+});
+
+test('aggiunteDopo: nella forma salvata', () => {
+  const attuali = R.complete({ competizioni: [{ nome: 'Copa del Rey', sport: 'Calcio', compenso: 'notturno', prima: 3, dopo: 1, colore: '#2563eb', alias: ['Copa'] }] }).competizioni;
+  assert.deepEqual(R.aggiunteDopo(['Remote TL', 'Remote Support'], attuali),
+    [{ nome: 'Copa del Rey', sport: 'Calcio', compenso: 'notturno', prima: 3, dopo: 1, colore: '#2563eb', alias: ['Copa'] }]);
+});
