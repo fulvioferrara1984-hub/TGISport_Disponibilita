@@ -679,11 +679,16 @@ test('competizioni dalla piattaforma: regole senza competizioni salvate → si p
   assert.equal(salvate[salvate.length - 1].nome, 'Copa del Rey');
 });
 
-test('competizioni dalla piattaforma: niente da creare → nessuna scrittura e null', async () => {
+test('competizioni dalla piattaforma: competizione già qui → registra solo la richiesta; registrata → nessuna scrittura e null', async () => {
   const arc = archivioTransazioni({ 'impostazioni/regole': { competizioni: [{ nome: 'Supercoppa Italiana' }] } });
   const { FB } = archivioNuovo(SUP, arc.extra);
   DO.avviaPagina('admin', () => {});
   await FB.utente();
+  const r = await FB.aggiungiCompetizioniPiattaforma([RICHIESTA]);
+  assert.deepEqual(r.nomi, []);
+  assert.equal(arc.scritte.length, 1);
+  assert.deepEqual(arc.scritte[0].dati, { competizioni: [{ nome: 'Supercoppa Italiana' }], richiestePiattaforma: ['2026-12-16T12:00:00.000Z|supercoppaitaliana'] });
+  arc.docs['impostazioni/regole'] = arc.scritte[0].dati;
   assert.equal(await FB.aggiungiCompetizioniPiattaforma([RICHIESTA]), null);
-  assert.deepEqual(arc.scritte, []);
+  assert.equal(arc.scritte.length, 1);
 });

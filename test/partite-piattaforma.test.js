@@ -552,12 +552,20 @@ test('competizioniDaCreare: sport fuori elenco → vuoto', () => {
   assert.equal(P.competizioniDaCreare([{ nome: 'X', creaInDisponibilita: rich('X', undefined, { sport: 'Curling' }) }], GREZZE).nuove[0].sport, '');
 });
 
-test('competizioniDaCreare: niente se già registrata, se esiste per nome o alias, se è una mansione, se non c\'è richiesta', () => {
+test('competizioniDaCreare: niente se già registrata o se non c\'è richiesta', () => {
   const registrata = Object.assign({}, GREZZE, { richiestePiattaforma: ['2026-12-16T12:00:00.000Z|bjkc'] });
   assert.equal(P.competizioniDaCreare([{ nome: 'BJKC', creaInDisponibilita: rich('Bjkc') }], registrata), null);
-  assert.equal(P.competizioniDaCreare([{ nome: 'SERIE A TIM', creaInDisponibilita: rich('SERIE A TIM') }], GREZZE), null);
-  assert.equal(P.competizioniDaCreare([{ nome: 'RTL', creaInDisponibilita: rich('remote tl') }], GREZZE), null);
   assert.equal(P.competizioniDaCreare([{ nome: 'A', creaInDisponibilita: null }], GREZZE), null);
+});
+
+test('competizioniDaCreare: se esiste per nome o alias o è una mansione non crea, ma registra la richiesta una volta sola', () => {
+  for (const [nome, chiave] of [['SERIE A TIM', 'serieatim'], ['remote tl', 'remotetl']]) {
+    const r = P.competizioniDaCreare([{ nome: 'X', creaInDisponibilita: rich(nome) }], GREZZE);
+    assert.deepEqual(r, { nuove: [], registro: ['2026-12-16T12:00:00.000Z|' + chiave] });
+    // registrata: se poi un supervisore toglie la competizione, il giro non la ricrea
+    const dopo = Object.assign({}, GREZZE, { competizioni: [], richiestePiattaforma: r.registro });
+    assert.equal(P.competizioniDaCreare([{ nome: 'X', creaInDisponibilita: rich(nome) }], dopo), null);
+  }
 });
 
 test('competizioniDaCreare: due richieste con lo stesso nome nello stesso giro → una competizione, due voci nel registro', () => {
@@ -567,7 +575,7 @@ test('competizioniDaCreare: due richieste con lo stesso nome nello stesso giro �
   assert.deepEqual(r.registro, ['a|supercoppaitaliana', 'b|supercoppaitaliana']);
 });
 
-test('competizioniDaCreare: una richiesta già esistente si registra solo insieme a una creazione', () => {
+test('competizioniDaCreare: una richiesta già esistente si registra insieme a una creazione', () => {
   const r = P.competizioniDaCreare([{ nome: 'SERIE A', creaInDisponibilita: rich('Serie A', 's') }, { nome: 'X', creaInDisponibilita: rich('X', 'x') }], GREZZE);
   assert.deepEqual(r.nuove.map((c) => c.nome), ['X']);
   assert.deepEqual(r.registro, ['s|seriea', 'x|x']);
@@ -581,7 +589,7 @@ test('competizioniDaCreare: registro al massimo 500 voci, si tolgono le più vec
 });
 
 test('competizioniDaCreare: regole senza competizioni salvate → confronta con le predefinite', () => {
-  assert.equal(P.competizioniDaCreare([{ nome: 'COPPA ITALIA', creaInDisponibilita: rich('Coppa Italia') }], {}), null);
+  assert.deepEqual(P.competizioniDaCreare([{ nome: 'COPPA ITALIA', creaInDisponibilita: rich('Coppa Italia') }], {}).nuove, []);
 });
 
 test('richiestaDa: come competizioniGiro della piattaforma', () => {
@@ -601,8 +609,8 @@ test('testoAvviso con le competizioni aggiunte dalla piattaforma', () => {
   assert.equal(P.testoAvviso({}, []), '');
 });
 
-test('competizioniDaCreare: niente se la competizione della piattaforma è già abbinata (nome in Disponibilità o nome), anche con una richiesta vecchia', () => {
+test('competizioniDaCreare: nessuna competizione nuova se quella della piattaforma è già abbinata (nome in Disponibilità o nome), anche con una richiesta vecchia', () => {
   // richiesta salvata con il nome della piattaforma, poi l'admin ha scritto il nome che ha già qui
-  assert.equal(P.competizioniDaCreare([{ nome: 'SERIE A ENILIVE', nomeDisponibilita: 'Serie A', creaInDisponibilita: rich('SERIE A ENILIVE') }], GREZZE), null);
-  assert.equal(P.competizioniDaCreare([{ nome: 'SERIE A TIM', nomeDisponibilita: '', creaInDisponibilita: rich('Altro nome') }], GREZZE), null);
+  assert.deepEqual(P.competizioniDaCreare([{ nome: 'SERIE A ENILIVE', nomeDisponibilita: 'Serie A', creaInDisponibilita: rich('SERIE A ENILIVE') }], GREZZE).nuove, []);
+  assert.deepEqual(P.competizioniDaCreare([{ nome: 'SERIE A TIM', nomeDisponibilita: '', creaInDisponibilita: rich('Altro nome') }], GREZZE).nuove, []);
 });

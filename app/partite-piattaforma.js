@@ -98,7 +98,9 @@
       presi.add(norm(q.nome));
       nuove.push({ nome: q.nome, sport: sport.includes(q.sport) ? q.sport : '', compenso: q.compenso, prima: q.prima, dopo: q.dopo, colore: '', alias: [] });
     });
-    return nuove.length ? { nuove, registro: registro.concat(chiavi).slice(-MAX_REGISTRO) } : null;
+    // anche senza competizioni nuove: una richiesta trovata già qui si registra, così se un supervisore poi toglie
+    // quella competizione il giro non la ricrea (una scrittura sola: al giro dopo la chiave è nel registro)
+    return chiavi.length ? { nuove, registro: registro.concat(chiavi).slice(-MAX_REGISTRO) } : null;
   }
 
   const titoloPiattaforma = (evento) => {

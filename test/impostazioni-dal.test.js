@@ -109,3 +109,24 @@ test('dopo un salvataggio delle competizioni la bozza si ricostruisce e la modif
   assert.deepEqual(c.alias, [nome]);
   DO.admin.vista = '';
 });
+
+test('registro delle richieste della piattaforma (richiestePiattaforma): resta dopo i salvataggi di Regole e di Competizioni e sport', async () => {
+  const registro = ['2026-12-16T12:00:00.000Z|ligue1'];
+  DO.admin.regole = DO.regole.complete({ richiestePiattaforma: registro });
+  // come Firestore: la pagina riceve le regole appena salvate
+  DO.dati.salvaRegole = async (r) => { salvate.push(r); DO.admin.regole = DO.regole.complete(r); };
+  salvate = [];
+  pagina.mostra('impostazioni');
+  // Competizioni e sport senza cambio di compenso: salva subito
+  await invia('form-competizioni');
+  // Regole (tariffe, notte, on-site)
+  elemento('reg-tariffa-onsite').value = '150';
+  await invia('form-regole');
+  // Competizioni con un compenso cambiato: passa dalla data di validità
+  ascolti['reg-competizioni:change']({ target: { dataset: { campo: 'compenso' }, value: 'maggiorato', closest: () => ({ dataset: { i: '0' } }) } });
+  invia('form-competizioni');
+  elemento('dal-giorno').value = '2026-11-10';
+  await invia('form-dal');
+  assert.equal(salvate.length, 3);
+  for (const s of salvate) assert.deepEqual(s.richiestePiattaforma, registro);
+});

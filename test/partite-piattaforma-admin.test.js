@@ -246,7 +246,7 @@ test('esegui: in sola visualizzazione la competizione non si crea', async () => 
 
 test('esegui: senza richieste da eseguire non si apre la transazione', async () => {
   const { finestra, chiamate } = conRichiesta({}, () => null);
-  DO.admin.regole = CON_LIGUE;
+  DO.admin.regole = Object.assign({}, CON_LIGUE, { richiestePiattaforma: [DO.partitePiattaforma.chiaveRichiesta(RICH)] });
   await DO.partiteAdmin.esegui(finestra);
   assert.equal(chiamate.length, 0);
 });
