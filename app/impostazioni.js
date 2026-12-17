@@ -101,8 +101,13 @@
 
   // ---------- competizioni e sport ----------
   let bozzaComp = null;
+  // nomi della bozza quando è stata creata: al salvataggio le competizioni arrivate dopo (aggiunte dal giro della piattaforma) restano
+  let originiBozza = [];
   function disegnaCompetizioni(forza, regole) {
-    if (!bozzaComp || forza) bozzaComp = (regole || A.regole).competizioni.map((c) => Object.assign({}, c, { origine: c.nome }));
+    if (!bozzaComp || forza) {
+      bozzaComp = (regole || A.regole).competizioni.map((c) => Object.assign({}, c, { origine: c.nome }));
+      originiBozza = bozzaComp.map((c) => c.nome);
+    }
     const sport = A.regole.sport;
     const valore = (v) => (v === null || v === undefined ? '' : v);
     $('reg-competizioni').innerHTML = bozzaComp.map((c, i) => '<li data-i="' + i + '"' + (c.mansione ? ' class="mansione"' : '') + '>'
@@ -166,6 +171,8 @@
     const competizioni = righe.map((c) => (c.mansione
       ? { nome: c.nome, mansione: true, sport: '', compenso: c.compenso || 'diurno', prima: 0, dopo: ore(c.dopo, 0.5, 16), colore: c.colore || '', alias: R.aliasDopoRinomina(c.origine, c.nome, c.alias) }
       : { nome: c.nome.trim(), sport: c.sport || '', compenso: c.compenso || 'diurno', prima: ore(c.prima, 0, 12), dopo: ore(c.dopo, 0, 12), colore: c.colore || '', alias: R.aliasDopoRinomina(c.origine, c.nome.trim(), c.alias) }));
+    // competizioni aggiunte nel frattempo (non nella bozza): restano, in fondo
+    R.aggiunteDopo(originiBozza, A.regole.competizioni).forEach((c) => { if (!competizioni.some((x) => R.stessaCompetizione(x, c))) competizioni.push(c); });
     const conflitto = R.aliasInConflitto(competizioni);
     if (conflitto) { DO.avviso(conflitto, 'errore', 8000); return; }
     const sport = $('reg-sport').value.split(',').map((s) => s.trim()).filter(Boolean);

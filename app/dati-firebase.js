@@ -787,12 +787,35 @@
       const lista = (d.data() || {}).competizioni;
       // ore prima e dopo della competizione (spec 2026-12-02-ore-dalla-piattaforma): numero ≥ 0, altrimenti null
       const ore = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+      // richiesta di creare la competizione anche qui (spec 2026-12-16, v49): validata da partite-piattaforma.js, letto al momento della chiamata
+      const P = DO.partitePiattaforma;
       return (Array.isArray(lista) ? lista : []).map((c) => ({ nome: String((c && c.nome) || ''), nomeDisponibilita: String((c && c.nomeDisponibilita) || ''),
-        orePrima: ore(c && c.orePrima), oreDopo: ore(c && c.oreDopo) }));
+        orePrima: ore(c && c.orePrima), oreDopo: ore(c && c.oreDopo), creaInDisponibilita: P && P.richiestaDa ? P.richiestaDa(c && c.creaInDisponibilita) : null }));
     } catch (e) {
       if (!e || e.code !== 'permission-denied') console.warn('Competizioni della piattaforma non lette:', e && e.message);
       return null;
     }
+  }
+
+  // Competizioni richieste dalla piattaforma (spec 2026-12-16, v49): in una transazione rilegge le regole, aggiunge le competizioni
+  // delle richieste non ancora eseguite (DO.partitePiattaforma.competizioniDaCreare) e le registra in richiestePiattaforma.
+  // Una competizione nuova non cambia i compensi: dal e precedenti restano come sono. { nomi, regole } scritte, o null se niente da fare.
+  async function aggiungiCompetizioniPiattaforma(competizioniPiattaforma) {
+    const rif = F.doc(db, 'impostazioni', 'regole');
+    let esito = null;
+    await scrivi(() => F.runTransaction(db, async (t) => {
+      esito = null;
+      const d = await t.get(rif);
+      const letto = (d.exists() && d.data()) || {};
+      const calcolo = DO.partitePiattaforma.competizioniDaCreare(competizioniPiattaforma, letto);
+      if (!calcolo) return;
+      // regole mai salvate: le competizioni in uso sono le predefinite, che non vanno perse
+      const base = Array.isArray(letto.competizioni) ? letto.competizioni : DO.regole.PREDEFINITE.competizioni;
+      const regole = Object.assign({}, letto, { competizioni: base.concat(calcolo.nuove), richiestePiattaforma: calcolo.registro });
+      t.set(rif, regole);
+      esito = { nomi: calcolo.nuove.map((c) => c.nome), regole };
+    }));
+    return esito;
   }
 
   // Crea eventi/p-{progettoId} in una transazione, solo se non esiste (due dashboard aperte insieme non fanno doppioni).
@@ -1163,7 +1186,7 @@
     creaEventi, aggiornaEvento, eliminaEvento, inviaConvocazioni, salvaRegole, importa, leggiOperativo, salvaOperativo,
     leggiImpostazioni, salvaImpostazioni, cambiaPassword,
     creaOnsite, modificaOnsite, togliOnsite, statoOnsite, mieiOnsite, rispondiOnsite, ascoltaProgettiOnsite, leggiProgetti, leggiProgettiDelleDate, scriviBuilding, segnaRivisto,
-    leggiProgettiFinestra, leggiCompetizioniPiattaforma, creaPartitaPiattaforma, aggiornaDallaPiattaforma,
+    leggiProgettiFinestra, leggiCompetizioniPiattaforma, aggiungiCompetizioniPiattaforma, creaPartitaPiattaforma, aggiornaDallaPiattaforma,
     chiediPerEvento, allineaRichiestaEvento, mieRichiesteEvento, rispondiRichiestaEvento,
     aggiungiVisualizzatore, togliVisualizzatore, inviaBackupOra,
     mieiMessaggi, scriviMessaggio, segnaMessaggiLetti, messaggioSupervisore,

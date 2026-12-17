@@ -26,7 +26,15 @@
     // partite collegate il cui evento non è nella finestra (spostato più avanti, eliminato): si rileggono per ID; un ID assente non è stato letto
     const ids = P.daRileggere(A.eventi, progettiFinestra, oggi);
     const letti = ids.length ? await Promise.resolve().then(() => D.leggiProgetti(ids)).catch(() => ({})) : {};
-    const az = P.giro({ progetti: progettiFinestra, letti: letti || {}, partite: A.eventi, competizioniPiattaforma: comp, regole: A.regole, oggi, ora });
+    // competizioni richieste dalla piattaforma (v49): solo chi scrive, e la transazione solo se c'è qualcosa da creare;
+    // il giro usa subito le regole scritte (non aspetta l'ascolto), così le partite di quelle competizioni nascono ora.
+    // Se non riesce il giro va avanti con le regole di prima (le partite restano «competizione sconosciuta») e si riprova al prossimo.
+    let aggiunte = null;
+    if (P.puoScrivere(A) && P.competizioniDaCreare(comp, A.regole)) {
+      try { aggiunte = await D.aggiungiCompetizioniPiattaforma(comp); } catch (err) { console.warn('Competizioni dalla piattaforma non aggiunte:', err && err.message); }
+    }
+    const regole = aggiunte ? aggiunte.regole : A.regole;
+    const az = P.giro({ progetti: progettiFinestra, letti: letti || {}, partite: A.eventi, competizioniPiattaforma: comp, regole, oggi, ora });
     competizioni = comp;
     dubbi = az.dubbi; sconosciute = az.sconosciute; daRivedere = az.daRivedere;
 
@@ -44,7 +52,7 @@
       for (const x of az.annulla) await passo('annullate', () => aggiorna(x, { stato: 'annullato' }));
       for (const x of az.ripristina) await passo('ripristinate', () => aggiorna(x, x.campi));
     }
-    const testo = P.testoAvviso(n);
+    const testo = P.testoAvviso(n, aggiunte ? aggiunte.nomi : []);
     if (testo) DO.avviso(testo, 'ok', 8000);
     disegna();
     return scritte;

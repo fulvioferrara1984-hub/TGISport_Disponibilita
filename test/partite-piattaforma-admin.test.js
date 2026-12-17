@@ -216,3 +216,46 @@ test('riquadro: Collega e Crea nuova passano le ore della piattaforma', async ()
   assert.equal(crea[2].primaPiattaforma, 3);
   assert.equal(crea[2].convocazioneCalcolata, '17:45');
 });
+
+// ---------- competizioni richieste dalla piattaforma (v49) ----------
+const RICH = { nome: 'Ligue 1', sport: 'Calcio', compenso: 'diurno', prima: 4, dopo: 2, chiesta: '2026-12-16T12:00:00.000Z' };
+const CON_LIGUE = DO.regole.complete({ competizioni: [{ nome: 'Serie A', sport: 'Calcio', prima: 4, dopo: 2 }, { nome: 'Ligue 1', sport: 'Calcio', prima: 4, dopo: 2 }] });
+const ligue = () => ev({ id: 'p9', codice: '2627-L1-001', competizione: 'LIGUE 1', squadraA: 'PSG', squadraB: 'LYON', data: '2026-11-26' });
+function conRichiesta(opzioni, aggiungi) {
+  const a = prepara(opzioni);
+  const chiamate = [];
+  DO.dati.leggiCompetizioniPiattaforma = async () => [{ nome: 'LIGUE 1', nomeDisponibilita: '', orePrima: null, oreDopo: null, creaInDisponibilita: RICH }];
+  DO.dati.aggiungiCompetizioniPiattaforma = async (lista) => { chiamate.push(lista); return aggiungi(); };
+  return Object.assign(a, { chiamate, finestra: a.finestra.concat([ligue()]) });
+}
+
+test('esegui: la competizione richiesta dalla piattaforma nasce prima del giro e la sua partita nello stesso giro, con un solo avviso', async () => {
+  const { scritture, avvisi, finestra, chiamate } = conRichiesta({}, () => ({ nomi: ['Ligue 1'], regole: CON_LIGUE }));
+  await DO.partiteAdmin.esegui(finestra);
+  assert.equal(chiamate.length, 1);
+  assert.ok(scritture.some((s) => s[0] === 'crea' && s[1] === 'p9'));
+  assert.equal(avvisi.length, 1);
+  assert.equal(avvisi[0].testo, 'Dalla piattaforma: competizione Ligue 1 aggiunta; 2 partite create, 1 collegata, 1 aggiornata, 1 annullata.');
+});
+
+test('esegui: in sola visualizzazione la competizione non si crea', async () => {
+  const { finestra, chiamate } = conRichiesta({ solaLettura: true }, () => ({ nomi: ['Ligue 1'], regole: CON_LIGUE }));
+  await DO.partiteAdmin.esegui(finestra);
+  assert.equal(chiamate.length, 0);
+});
+
+test('esegui: senza richieste da eseguire non si apre la transazione', async () => {
+  const { finestra, chiamate } = conRichiesta({}, () => null);
+  DO.admin.regole = CON_LIGUE;
+  await DO.partiteAdmin.esegui(finestra);
+  assert.equal(chiamate.length, 0);
+});
+
+test('esegui: se la creazione non riesce il giro prosegue con le regole di prima', async () => {
+  const { scritture, avvisi, finestra } = conRichiesta({}, () => { throw new Error('rifiutata'); });
+  const avviso = console.warn; console.warn = () => {};
+  try { await DO.partiteAdmin.esegui(finestra); } finally { console.warn = avviso; }
+  assert.ok(!scritture.some((s) => s[1] === 'p9'));
+  assert.equal(DO.partiteAdmin.stato().sconosciute.map((x) => x.evento.id).join(), 'p9');
+  assert.equal(avvisi[0].testo, 'Dalla piattaforma: 1 partita creata, 1 collegata, 1 aggiornata, 1 annullata.');
+});
