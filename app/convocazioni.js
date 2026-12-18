@@ -566,14 +566,19 @@
     } catch (err) { mostraErrore('evd-errore', err.message); }
   });
 
+  // Annulla evento / Ripristina evento (v51): sulla versione attuale, perché l'operatore può aver risposto con la finestra aperta.
+  // Annullando una convocazione inviata e non iniziata l'operatore riceve un'email; ripristinandola torna «da inviare».
   $('evd-annulla-evento').addEventListener('click', async () => {
-    const e = inModifica;
+    const e = eventoAttuale(), Ann = DO.annullamenti, oggi = DO.oggi(), ora = new Date().toTimeString().slice(0, 5);
     const ripristina = e.stato === 'annullato';
-    if (!ripristina && !confirm('Annullare "' + titolo(e) + '"? Non conterà più nei riepiloghi' + (e.inviata ? ' e l\'operatore lo vedrà come annullato.' : '.'))) return;
-    const stato = ripristina ? (e.operatoreId ? (e.inviata ? 'convocato' : 'assegnato') : 'da-assegnare') : 'annullato';
+    const op = operatore(e.operatoreId) || null, avvisa = !ripristina && Ann.avvisaConvocazione(e, A.regole, oggi, ora);
+    if (!ripristina && !confirm(Ann.confermaConvocazione(titolo(e), e, op, avvisa))) return;
+    const campi = ripristina ? Ann.ripristino(e, A.regole, oggi, ora) : { stato: 'annullato' };
     try {
-      await DO.dati.aggiornaEvento(e.id, { stato }, ripristina ? 'Ripristinato' : 'Annullato');
+      await DO.dati.aggiornaEvento(e.id, campi, ripristina ? 'Ripristinato' : 'Annullato');
       $('dlg-evento').close();
+      if (avvisa && op && op.email) Ann.manda('evento', e.id, op.nome);
+      if (ripristina && campi.inviata === false && e.inviata) DO.avviso('Evento ripristinato: la convocazione va inviata di nuovo.', 'ok', 6000);
     } catch (err) { mostraErrore('evd-errore', err.message); }
   });
 
