@@ -420,6 +420,13 @@ test('giro: senza operatore, annullata a mano mai toccata', () => {
   vuote(giro({ progetti: [ev({ senzaOperatore: true })], partite: [annullataDal('Annullato')] }));
 });
 
+test('giro: una partita annullata dal supervisore non torna con l\'evento confermato di nuovo', () => {
+  const dalSupervisore = annullataDal('Annullato dal supervisore: annullato nella piattaforma');
+  const g = giro({ progetti: [ev()], partite: [dalSupervisore] });
+  assert.deepEqual(g.ripristina, []);
+  vuote(g);
+});
+
 test('giro: senzaOperatore assente o non vero come oggi', () => {
   assert.equal(giro({ progetti: [ev({ senzaOperatore: 'si' })] }).crea.length, 1);
   assert.equal(giro({ progetti: [ev({ senzaOperatore: false })] }).crea.length, 1);

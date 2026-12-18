@@ -8,6 +8,7 @@ require('../app/regole.js');
 require('../app/building.js');
 require('../app/partite-piattaforma.js');
 require('../app/partite-piattaforma-admin.js');
+require('../app/annullamenti.js');
 const DO = window.DO;
 const REGOLE = DO.regole.complete({ competizioni: [{ nome: 'Serie A', sport: 'Calcio', prima: 4, dopo: 2 }] });
 
@@ -258,4 +259,80 @@ test('esegui: se la creazione non riesce il giro prosegue con le regole di prima
   assert.ok(!scritture.some((s) => s[1] === 'p9'));
   assert.equal(DO.partiteAdmin.stato().sconosciute.map((x) => x.evento.id).join(), 'p9');
   assert.equal(avvisi[0].testo, 'Dalla piattaforma: 1 partita creata, 1 collegata, 1 aggiornata, 1 annullata.');
+});
+
+// ---------- Annulla e avvisa (v51, spec 2026-12-18-email-annullamento-operatori) ----------
+// riga «da rivedere»: la partita «ann», inviata, collegata all'evento p3 annullato nella piattaforma (giro in sola visualizzazione,
+// poi si torna a poter scrivere); avvisaAnnullamento finta che registra le chiamate
+async function rigaDaRivedere(c) {
+  const ctx = prepara({ solaLettura: true });
+  const chiamate = [], domande = [];
+  global.confirm = (t) => { domande.push(t); return true; };
+  DO.admin.linkSito = () => 'https://x/';
+  DO.admin.operatori = [{ id: 'o1', nome: 'Mario Rossi', email: 'm@x.it' }];
+  DO.dati.avvisaAnnullamento = (...a) => { chiamate.push(a); return Promise.resolve({ email: 1, nonInviate: [] }); };
+  DO.admin.eventi = [pa(Object.assign({ id: 'ann', titolo: 'Inter-Milan', progettoId: 'p3', data: '2026-11-22', inviata: true, stato: 'confermato' }, c))];
+  await DO.partiteAdmin.esegui([ctx.finestra[3]]);
+  DO.admin.solaLettura = false;
+  return Object.assign(ctx, { chiamate, domande });
+}
+const annulla = () => DO.partiteAdmin.clic({ dataset: { azione: 'annulla', id: 'ann' }, disabled: false });
+
+test('riquadro: Annulla e avvisa annulla in transazione e manda l\'email', async () => {
+  const { scritture, chiamate, domande, avvisi } = await rigaDaRivedere();
+  const p = DO.partiteAdmin.stato().daRivedere[0].partita;
+  await annulla();
+  assert.deepEqual(domande, ['Annullare "Inter-Milan"? Non conterà più nei riepiloghi; Mario Rossi lo vedrà annullato e riceverà un\'email.']);
+  assert.equal(scritture.length, 1);
+  const [tipo, id, atteso, campi, nota] = scritture[0];
+  assert.deepEqual([tipo, id, atteso, campi], ['aggiorna', 'ann', DO.partitePiattaforma.atteso(p), { stato: 'annullato' }]);
+  assert.equal(nota, 'Annullato dal supervisore: annullato nella piattaforma');
+  assert.ok(!nota.startsWith(DO.partitePiattaforma.NOTE.PREFISSO_ANNULLATA));
+  assert.deepEqual(chiamate, [['evento', 'ann', 'https://x/']]);
+  assert.equal(DO.partiteAdmin.stato().daRivedere.length, 0);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(avvisi.map((a) => a.testo), ['Email di annullamento inviata a Mario Rossi.']);
+});
+
+test('riquadro: Annulla e avvisa con la partita cambiata non manda email', async () => {
+  const { chiamate, avvisi } = await rigaDaRivedere();
+  DO.dati.aggiornaDallaPiattaforma = async () => false;
+  await annulla();
+  assert.deepEqual(chiamate, []);
+  assert.ok(avvisi.some((a) => a.testo.includes('La partita è cambiata nel frattempo')));
+  assert.equal(DO.partiteAdmin.stato().daRivedere.length, 1);
+});
+
+test('riquadro: Annulla con conferma negata o in sola visualizzazione non scrive', async () => {
+  const { scritture, chiamate } = await rigaDaRivedere();
+  global.confirm = () => false;
+  await annulla();
+  assert.deepEqual(scritture, []);
+  let domande = 0;
+  global.confirm = () => { domande++; return true; };
+  DO.admin.solaLettura = true;
+  await annulla();
+  assert.deepEqual(scritture, []);
+  assert.equal(domande, 0);
+  assert.deepEqual(chiamate, []);
+});
+
+test('riquadro: operatore che aveva rifiutato → Annulla evento, senza email', async () => {
+  const box = { hidden: false, innerHTML: '' };
+  global.document = { getElementById: (id) => (id === 'remote-piattaforma' ? box : null) };
+  DO.giorno = () => ({ breve: 'Dom' });
+  DO.esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  try {
+    const { scritture, chiamate } = await rigaDaRivedere({ stato: 'rifiutato' });
+    DO.partiteAdmin.disegna();
+    assert.match(box.innerHTML, /class="bottone solo-modifica" data-azione="annulla" data-id="ann">Annulla evento</);
+    assert.doesNotMatch(box.innerHTML, />Annulla e avvisa</);
+    await annulla();
+    assert.equal(scritture.length, 1);
+    assert.deepEqual(scritture[0][3], { stato: 'annullato' });
+    assert.deepEqual(chiamate, []);
+    await rigaDaRivedere();
+    DO.partiteAdmin.disegna();
+    assert.match(box.innerHTML, /data-azione="annulla" data-id="ann">Annulla e avvisa</);
+  } finally { delete global.document; }
 });

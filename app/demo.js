@@ -549,6 +549,12 @@
     return { id: m.id, senzaEmail, inviata: pausa(400).then(() => ({ inviata: !senzaEmail })) };
   }
 
+  // email di annullamento (v51): nella demo nessuna email parte davvero
+  async function avvisaAnnullamento() {
+    await pausa(600);
+    return { email: 1, nonInviate: [] };
+  }
+
   DO.demo = {
     configura, utente, accediOperatore, accediSupervisore, creaSupervisore: soloFirebase, recuperaPassword: soloFirebase, esci,
     mieDisponibilita, inviaDisponibilita, mieConvocazioni, rispondiConvocazione,
@@ -562,7 +568,7 @@
     leggiProgettiFinestra: async () => [], leggiCompetizioniPiattaforma: async () => null, creaPartitaPiattaforma: async () => false, aggiornaDallaPiattaforma: async () => false,
     chiediPerEvento, allineaRichiestaEvento, mieRichiesteEvento, rispondiRichiestaEvento,
     aggiungiVisualizzatore, togliVisualizzatore, inviaBackupOra,
-    mieiMessaggi, scriviMessaggio, segnaMessaggiLetti, messaggioSupervisore,
+    mieiMessaggi, scriviMessaggio, segnaMessaggiLetti, messaggioSupervisore, avvisaAnnullamento,
     azzera: () => { try { localStorage.removeItem(CHIAVE); } catch (e) { /* niente */ } },
   };
 })(window.DO = window.DO || {});
