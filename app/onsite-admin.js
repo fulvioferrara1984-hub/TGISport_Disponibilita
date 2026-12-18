@@ -256,9 +256,17 @@
     const nuovo = corrente().stato === 'chiusa' ? 'aperta' : 'chiusa';
     azione(() => DO.dati.statoOnsite(aperto, nuovo), nuovo === 'chiusa' ? 'Richiesta chiusa: niente nuove accettazioni.' : 'Richiesta riaperta.');
   });
+  // Annulla deployment (scheda) e Annulla e avvisa (riquadro), v51: dopo l'annullamento chi aveva accettato riceve un'email.
+  // false se il supervisore non conferma; gli errori di statoOnsite passano a chi chiama.
+  async function annullaDeployment(d) {
+    const Ann = DO.annullamenti, avvisa = Ann.avvisaOnsite(d, DO.oggi());
+    if (!confirm(Ann.confermaOnsite(avvisa))) return false;
+    await DO.dati.statoOnsite(d.id, 'annullata');
+    if (avvisa) Ann.manda('onsite', d.id, '');
+    return true;
+  }
   $('onss-annulla').addEventListener('click', () => {
-    if (!confirm('Annullare il deployment? È definitivo: chi ha accettato lo vedrà annullato e i giorni tornano liberi.')) return;
-    azione(() => DO.dati.statoOnsite(aperto, 'annullata'), 'Deployment annullato.');
+    azione(async () => { if (await annullaDeployment(corrente())) DO.avviso('Deployment annullato.', 'ok'); });
   });
 
   $('onss-modifica-apri').addEventListener('click', () => {
@@ -336,13 +344,16 @@
           // il supervisore ha già sistemato il deployment o il cambio non lo riguarda: «Segna come rivisto» chiude l'avviso
           ? '<span class="tenue">ora ' + DO.esc(periodoEvento(x.evento)) + '</span>'
             + '<button type="button" class="bottone solo-modifica" data-rivisto="' + DO.esc(x.deployment.id) + '">Segna come rivisto</button>' : '')
-          + '<button type="button" class="bottone" data-apri-dep="' + DO.esc(x.deployment.id) + '">Apri deployment</button>')).join('')
+          + '<button type="button" class="bottone" data-apri-dep="' + DO.esc(x.deployment.id) + '">Apri deployment</button>'
+          // evento annullato, eliminato o non più nostro: si annulla da qui avvisando chi aveva accettato
+          + (x.motivo !== 'giorni cambiati nella piattaforma' ? '<button type="button" class="bottone solo-modifica" data-annulla-dep="' + DO.esc(x.deployment.id) + '">'
+            + (DO.annullamenti.avvisaOnsite(x.deployment, DO.oggi()) ? 'Annulla e avvisa' : 'Annulla deployment') + '</button>' : ''))).join('')
       + '</ul>';
     box._eventi = eventi;
   }
 
   $('onsite-piattaforma').addEventListener('click', (e) => {
-    const r = e.target.closest('[data-richiedi]'), d = e.target.closest('[data-apri-dep]'), v = e.target.closest('[data-rivisto]');
+    const r = e.target.closest('[data-richiedi]'), d = e.target.closest('[data-apri-dep]'), v = e.target.closest('[data-rivisto]'), n = e.target.closest('[data-annulla-dep]');
     if (r) apriRichiesta(O.daProgetto($('onsite-piattaforma')._eventi[r.dataset.richiedi]));
     if (d) apri(d.dataset.apriDep);
     if (v) {
@@ -351,6 +362,13 @@
       v.disabled = true;
       DO.dati.segnaRivisto(dep.id, ev.staffOnsite.giorni)
         .then(() => DO.avviso('Deployment segnato come rivisto.', 'ok'), (err) => { v.disabled = false; DO.avviso(err.message, 'errore'); });
+    }
+    if (n) {
+      const dep = (A.onsite || []).find((x) => x.id === n.dataset.annullaDep);
+      if (!dep || n.disabled) return;
+      n.disabled = true;
+      annullaDeployment(dep).then((fatto) => { n.disabled = false; if (fatto) DO.avviso('Deployment annullato.', 'ok'); },
+        (err) => { n.disabled = false; DO.avviso(err.message, 'errore'); });
     }
   });
 
