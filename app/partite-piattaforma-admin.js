@@ -81,11 +81,14 @@
       righe.push({ data: e.data, html: riga('<b>' + esc(giornoBreve(e.data)) + '</b> ' + esc(String(e.competizione || '').trim() + ' · ' + P.titoloPiattaforma(e)), 'competizione sconosciuta',
         '<span class="tenue">: aggiungila nelle Impostazioni di Disponibilità o scrivi il nome in Settings → Competitions della piattaforma</span>') });
     });
+    const oggi = DO.oggi(), ora = new Date().toTimeString().slice(0, 5);
     daRivedere.forEach((x) => {
       const p = x.partita;
       const op = (A.operatori.find((o) => o.id === p.operatoreId) || {}).nome || 'operatore rimosso';
+      // v51: annullare da qui avvisa l'operatore se la convocazione era stata inviata e non è ancora iniziata
+      const annulla = DO.annullamenti.avvisaConvocazione(p, A.regole, oggi, ora) ? 'Annulla e avvisa' : 'Annulla evento';
       righe.push({ data: p.data, html: riga('<b>' + esc(giornoBreve(p.data)) + '</b> ' + esc((p.titolo || 'Partita') + ' · ' + op), 'da rivedere: ' + x.motivo, '',
-        tasto('apri', p.id, 'Apri evento', false) + tasto('scollega', p.id, 'Scollega', true)) });
+        tasto('apri', p.id, 'Apri evento', false) + tasto('scollega', p.id, 'Scollega', true) + tasto('annulla', p.id, annulla, true)) });
     });
     righe.sort((a, b) => String(a.data).localeCompare(String(b.data)));
     box.hidden = !righe.length;
@@ -116,7 +119,8 @@
       return;
     }
     if (!P.puoScrivere(A)) return;
-    let scrivi = null, togli = null;
+    // dopo: ciò che segue una scrittura riuscita (l'email di annullamento), senza aspettarlo
+    let scrivi = null, togli = null, dopo = null;
     if (azione === 'collega') {
       const [idEv, idPa] = id.split('|');
       const d = dubbi.find((x) => x.evento.id === idEv), c = d && d.candidate.find((p) => p.id === idPa);
@@ -134,13 +138,24 @@
       if (!r) return;
       scrivi = () => D.aggiornaDallaPiattaforma(r.partita.id, P.atteso(r.partita), { progettoId: '' }, P.NOTE.scollegata);
       togli = () => { daRivedere = daRivedere.filter((x) => x !== r); };
+    } else if (azione === 'annulla') {
+      // si decide sulla partita della riga: se nel frattempo è cambiata (risposta dell'operatore, nuovo invio) la transazione
+      // non scrive e l'email non parte. La nota non comincia con «Annullata dalla piattaforma»: il giro non la ripristinerà.
+      const r = daRivedere.find((x) => x.partita.id === id);
+      if (!r) return;
+      const Ann = DO.annullamenti, p = r.partita, op = A.operatori.find((o) => o.id === p.operatoreId) || null;
+      const avvisa = Ann.avvisaConvocazione(p, A.regole, DO.oggi(), new Date().toTimeString().slice(0, 5));
+      if (!confirm(Ann.confermaConvocazione(p.titolo || 'Partita', p, op, avvisa))) return;
+      scrivi = () => D.aggiornaDallaPiattaforma(p.id, P.atteso(p), { stato: 'annullato' }, 'Annullato dal supervisore: ' + r.motivo);
+      togli = () => { daRivedere = daRivedere.filter((x) => x !== r); };
+      dopo = avvisa && op && op.email ? () => Ann.manda('evento', p.id, op.nome) : null;
     } else return;
     const chiave = azione + '|' + id;
     if (inCorso.has(chiave)) return;
     inCorso.add(chiave);
     bottone.disabled = true;
     try {
-      if (await scrivi()) { togli(); return; }
+      if (await scrivi()) { togli(); if (dopo) dopo(); return; }
       // la transazione ha trovato la partita cambiata: la riga resta, il prossimo giro la ricalcola
       DO.avviso('La partita è cambiata nel frattempo: non è stato modificato nulla. Ricontrolla.', 'errore', 8000);
     } catch (err) {
