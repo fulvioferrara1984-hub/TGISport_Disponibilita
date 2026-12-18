@@ -52,14 +52,15 @@
     const ok = (testo) => ({ testo, tipo: 'ok', durata: 6000 }), errore = (testo) => ({ testo, tipo: 'errore', durata: 8000 });
     if (tipo === 'evento') {
       if (email > 0) return ok('Email di annullamento inviata a ' + nome + '.');
-      if (non.length) return errore('Email di annullamento non partita per ' + non.join(', ') + ': avvisalo tu.');
+      // una sola persona: il nome che la dashboard conosce (lo script mette l'ID se non ha letto la scheda)
+      if (non.length) return errore('Email di annullamento non partita per ' + (nome || non.join(', ')) + ': avvisalo tu.');
       return ok('Nessuna email inviata: la convocazione non risulta più annullata.');
     }
     if (email > 0) {
       const testo = 'Email di annullamento inviata a ' + (email === 1 ? '1 operatore.' : email + ' operatori.');
       return non.length ? errore(testo + ' Non partita per: ' + non.join(', ') + '.') : ok(testo);
     }
-    if (non.length) return errore('Email di annullamento non partita per: ' + non.join(', ') + '. Avvisali tu.');
+    if (non.length) return errore('Email di annullamento non partita per: ' + non.join(', ') + (non.length === 1 ? '. Avvisalo tu.' : '. Avvisali tu.'));
     return ok('Nessuna email inviata: il deployment non risulta più annullato.');
   }
 
