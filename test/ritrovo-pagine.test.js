@@ -44,14 +44,14 @@ test('elenco sul telefono: il ritrovo con il giorno va a capo nella colonna stre
   assert.match(telefono, /\.ev-ora small\.ritrovo-giorno\s*\{[^}]*white-space:\s*normal/);
 });
 
-test('versione 51 su tutte e due le pagine', () => {
+test('versione 52 su tutte e due le pagine', () => {
   for (const f of ['index.html', 'admin.html']) {
-    assert.doesNotMatch(leggi(f), /\?v=50/);
-    assert.match(leggi(f), /\?v=51/);
+    assert.doesNotMatch(leggi(f), /\?v=51/);
+    assert.match(leggi(f), /\?v=52/);
   }
   // il modulo degli annullamenti serve solo alla dashboard, prima dei moduli che lo usano
   const admin = leggi('admin.html');
-  assert.match(admin, /app\/annullamenti\.js\?v=51/);
+  assert.match(admin, /app\/annullamenti\.js\?v=52/);
   assert.ok(admin.indexOf('app/annullamenti.js') < admin.indexOf('app/convocazioni.js'));
 });
 

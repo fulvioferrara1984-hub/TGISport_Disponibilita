@@ -116,3 +116,17 @@ test('azioneAnnullo: la direzione è quella del pulsante, e si ferma se lo stato
   // ripristinato nel frattempo: il pulsante dice ancora «Ripristina evento»
   assert.equal(A.azioneAnnullo(conv({ stato: 'annullato' }), conv({ stato: 'assegnato' })), '');
 });
+
+// minori della revisione finale (v52)
+test('esitoEmail: un solo operatore on-site non raggiunto → «Avvisalo tu»', () => {
+  assert.deepEqual(A.esitoEmail({ email: 0, nonInviate: ['Luca Bianchi'] }, 'onsite'),
+    { testo: 'Email di annullamento non partita per: Luca Bianchi. Avvisalo tu.', tipo: 'errore', durata: 8000 });
+  assert.equal(A.esitoEmail({ email: 0, nonInviate: ['A', 'B'] }, 'onsite').testo, 'Email di annullamento non partita per: A, B. Avvisali tu.');
+});
+
+test('esitoEmail: partita con la scheda non letta dallo script → il nome che la dashboard conosce, non l\'ID', () => {
+  assert.equal(A.esitoEmail({ email: 0, nonInviate: ['kX3a9'] }, 'evento', 'Mario Rossi').testo,
+    'Email di annullamento non partita per Mario Rossi: avvisalo tu.');
+  assert.equal(A.esitoEmail({ email: 0, nonInviate: ['kX3a9'] }, 'evento', '').testo,
+    'Email di annullamento non partita per kX3a9: avvisalo tu.');
+});
