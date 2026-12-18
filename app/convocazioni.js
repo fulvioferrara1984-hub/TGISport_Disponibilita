@@ -568,18 +568,23 @@
 
   // Annulla evento / Ripristina evento (v51): sulla versione attuale, perché l'operatore può aver risposto con la finestra aperta.
   // Annullando una convocazione inviata e non iniziata l'operatore riceve un'email; ripristinandola torna «da inviare».
+  // La direzione resta quella dell'etichetta: se nel frattempo l'evento è stato annullato o ripristinato ci si ferma.
   $('evd-annulla-evento').addEventListener('click', async () => {
     const e = eventoAttuale(), Ann = DO.annullamenti, oggi = DO.oggi(), ora = new Date().toTimeString().slice(0, 5);
-    const ripristina = e.stato === 'annullato';
+    const azione = Ann.azioneAnnullo(inModifica, e);
+    if (!azione) { mostraErrore('evd-errore', 'Lo stato è cambiato nel frattempo: chiudi e riapri l\'evento.'); return; }
+    const ripristina = azione === 'ripristina';
     const op = operatore(e.operatoreId) || null, avvisa = !ripristina && Ann.avvisaConvocazione(e, A.regole, oggi, ora);
     if (!ripristina && !confirm(Ann.confermaConvocazione(titolo(e), e, op, avvisa))) return;
     const campi = ripristina ? Ann.ripristino(e, A.regole, oggi, ora) : { stato: 'annullato' };
+    const bottone = $('evd-annulla-evento');
+    bottone.disabled = true;
     try {
       await DO.dati.aggiornaEvento(e.id, campi, ripristina ? 'Ripristinato' : 'Annullato');
       $('dlg-evento').close();
       if (avvisa && op && op.email) Ann.manda('evento', e.id, op.nome);
       if (ripristina && campi.inviata === false && e.inviata) DO.avviso('Evento ripristinato: la convocazione va inviata di nuovo.', 'ok', 6000);
-    } catch (err) { mostraErrore('evd-errore', err.message); }
+    } catch (err) { mostraErrore('evd-errore', err.message); } finally { bottone.disabled = false; }
   });
 
   $('evd-conferma-sup').addEventListener('click', async () => {

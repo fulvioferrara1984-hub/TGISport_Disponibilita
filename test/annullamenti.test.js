@@ -106,3 +106,13 @@ test('manda: script non ancora pubblicato → avviso d\'errore, nessuna eccezion
   await A.manda('evento', 'c1', 'Mario Rossi');
   assert.deepEqual(avvisi, [['Evento annullato, ma l\'email non è partita: Script delle email da aggiornare (vedi README). Avvisa tu l\'operatore.', 'errore', 8000]]);
 });
+
+test('azioneAnnullo: la direzione è quella del pulsante, e si ferma se lo stato è cambiato a finestra aperta', () => {
+  assert.equal(A.azioneAnnullo(conv(), conv()), 'annulla');
+  assert.equal(A.azioneAnnullo(conv(), conv({ stato: 'rifiutato' })), 'annulla'); // l'operatore risponde: si annulla lo stesso
+  assert.equal(A.azioneAnnullo(conv({ stato: 'annullato' }), conv({ stato: 'annullato' })), 'ripristina');
+  // un altro supervisore ha annullato, o un secondo clic mentre si salvava: il pulsante dice ancora «Annulla evento»
+  assert.equal(A.azioneAnnullo(conv(), conv({ stato: 'annullato' })), '');
+  // ripristinato nel frattempo: il pulsante dice ancora «Ripristina evento»
+  assert.equal(A.azioneAnnullo(conv({ stato: 'annullato' }), conv({ stato: 'assegnato' })), '');
+});

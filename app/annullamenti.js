@@ -23,6 +23,14 @@
     return { stato: 'assegnato', inviata: false, risposta: '', rispostaIl: '' };
   }
 
+  // Annulla evento / Ripristina evento: la direzione è quella dell'etichetta, decisa all'apertura della finestra (aperto).
+  // Se nel frattempo l'evento è stato annullato o ripristinato (un altro supervisore, un secondo clic mentre si salvava) → ''.
+  function azioneAnnullo(aperto, attuale) {
+    const ripristina = aperto.stato === 'annullato';
+    if ((attuale.stato === 'annullato') !== ripristina) return '';
+    return ripristina ? 'ripristina' : 'annulla';
+  }
+
   // deployment non ancora annullato, con qualcuno che l'ha accettato, che inizia oggi o dopo
   function avvisaOnsite(d, oggi) {
     return d.stato !== 'annullata' && lista(d.accettatiTL).length + lista(d.accettatiOP).length > 0 && String(d.da || '') >= oggi;
@@ -70,5 +78,5 @@
     }, (err) => DO.avviso(erroreEmail(err, tipo), 'errore', 8000));
   }
 
-  DO.annullamenti = { avvisaConvocazione, ripristino, avvisaOnsite, confermaConvocazione, confermaOnsite, esitoEmail, erroreEmail, manda };
+  DO.annullamenti = { avvisaConvocazione, ripristino, azioneAnnullo, avvisaOnsite, confermaConvocazione, confermaOnsite, esitoEmail, erroreEmail, manda };
 })(window.DO = window.DO || {});
