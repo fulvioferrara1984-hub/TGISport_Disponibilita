@@ -1179,6 +1179,10 @@
       inviata: senzaEmail ? Promise.resolve({ inviata: false }) : email('emailMessaggio', { id: nuovo.id, email: contatto.email, nome: contatto.nome, urlSito }) };
   }
 
+  // Dopo un annullamento (v51): lo script rilegge la convocazione o il deployment e avvisa l'operatore, o chi aveva accettato.
+  // tipo: 'evento' | 'onsite'. Risponde { email, nonInviate }.
+  const avvisaAnnullamento = (tipo, id, urlSito) => email('emailAnnullamento', { tipo, id, urlSito });
+
   DO.firebase = {
     configura, utente, accediOperatore, accediSupervisore, creaSupervisore, recuperaPassword, esci,
     mieDisponibilita, inviaDisponibilita, mieConvocazioni, rispondiConvocazione,
@@ -1189,6 +1193,6 @@
     leggiProgettiFinestra, leggiCompetizioniPiattaforma, aggiungiCompetizioniPiattaforma, creaPartitaPiattaforma, aggiornaDallaPiattaforma,
     chiediPerEvento, allineaRichiestaEvento, mieRichiesteEvento, rispondiRichiestaEvento,
     aggiungiVisualizzatore, togliVisualizzatore, inviaBackupOra,
-    mieiMessaggi, scriviMessaggio, segnaMessaggiLetti, messaggioSupervisore,
+    mieiMessaggi, scriviMessaggio, segnaMessaggiLetti, messaggioSupervisore, avvisaAnnullamento,
   };
 })(window.DO = window.DO || {});

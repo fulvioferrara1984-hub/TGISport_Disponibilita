@@ -692,3 +692,14 @@ test('competizioni dalla piattaforma: competizione già qui → registra solo la
   assert.equal(await FB.aggiungiCompetizioniPiattaforma([RICHIESTA]), null);
   assert.equal(arc.scritte.length, 1);
 });
+
+test('avvisaAnnullamento: chiama emailAnnullamento dello script con il gettone del supervisore', async () => {
+  const { FB } = archivioNuovo({ email: 'sup@x.it', emailVerified: true, getIdToken: async () => 'g' });
+  await FB.utente();
+  const prima = DO.inviaEmail, chiamate = [];
+  DO.inviaEmail = async (azione, dati) => { chiamate.push([azione, dati]); return { email: 1, nonInviate: [] }; };
+  try {
+    assert.deepEqual(await FB.avvisaAnnullamento('onsite', 'd1', 'https://x/'), { email: 1, nonInviate: [] });
+    assert.deepEqual(chiamate, [['emailAnnullamento', { idToken: 'g', tipo: 'onsite', id: 'd1', urlSito: 'https://x/' }]]);
+  } finally { DO.inviaEmail = prima; }
+});
