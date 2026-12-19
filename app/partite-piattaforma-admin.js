@@ -119,7 +119,7 @@
       return;
     }
     if (!P.puoScrivere(A)) return;
-    // dopo: ciò che segue una scrittura riuscita (l'email di annullamento), senza aspettarlo
+    // dopo: ciò che segue una scrittura riuscita (l'email di annullamento, l'avviso del collegamento), senza aspettarlo
     let scrivi = null, togli = null, dopo = null;
     if (azione === 'collega') {
       const [idEv, idPa] = id.split('|');
@@ -128,6 +128,8 @@
       const col = P.collegamento(c, d.evento, A.regole, DO.oggi(), P.orePiattaforma(d.evento, competizioni));
       scrivi = () => D.aggiornaDallaPiattaforma(c.id, P.atteso(c), col.campi, col.nota);
       togli = () => { dubbi = dubbi.filter((x) => x !== d); };
+      // una convocazione già inviata che torna da inviare (KO, data, ritrovo o fine diversi): il supervisore deve saperlo
+      dopo = col.rimanda ? () => DO.avviso('Partita collegata: la convocazione è da rimandare (orari cambiati dalla piattaforma).', 'ok', 8000) : null;
     } else if (azione === 'crea') {
       const d = dubbi.find((x) => x.evento.id === id), nome = d && P.nomeCompetizione(d.evento, competizioni, A.regole);
       if (!d || !nome) return;

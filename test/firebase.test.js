@@ -550,11 +550,14 @@ test('partita dalla piattaforma: le ore restano sulla partita creata; assenti re
 });
 
 test('aggiornamento dalla piattaforma: scrive solo se la partita è come il giro l\'ha vista', async () => {
-  const visto = { data: '2026-11-18', titolo: 'A – B', orario: '18:00', inviata: false, stato: 'da-assegnare', convocazione: '', fine: '' };
+  const visto = { data: '2026-11-18', titolo: 'A – B', orario: '18:00', inviata: false, stato: 'da-assegnare', convocazione: '', fine: '',
+    primaPiattaforma: null, dopoPiattaforma: null };
   const atteso = Object.assign({ progettoId: '' }, visto);
   const campi = { orario: '19:00', progettoId: 'p1' };
+  // anche le ore della piattaforma: due dashboard al primo giro non scrivono due volte la stessa nota
   const cambi = { progettoId: { progettoId: 'p9' }, orario: { orario: '20:00' }, inviata: { inviata: true }, stato: { stato: 'assegnato' },
-    data: { data: '2026-11-19' }, titolo: { titolo: 'C – D' }, convocazione: { convocazione: '15:00' }, fine: { fine: '23:00' } };
+    data: { data: '2026-11-19' }, titolo: { titolo: 'C – D' }, convocazione: { convocazione: '15:00' }, fine: { fine: '23:00' },
+    primaPiattaforma: { primaPiattaforma: 3 }, dopoPiattaforma: { dopoPiattaforma: 2.5 } };
   for (const [nome, cambio] of Object.entries(cambi)) {
     const arc = archivioTransazioni({ 'eventi/e1': Object.assign({}, visto, cambio) });
     const { FB } = archivioNuovo(SUP, arc.extra);
@@ -578,15 +581,25 @@ test('aggiornamento dalla piattaforma: scrive solo se la partita è come il giro
   await FA.utente();
   assert.equal(await FA.aggiornaDallaPiattaforma('e1', atteso, campi, 'nota'), false);
   assert.equal(assente.scritte.length, 0);
+  // ore assenti quando il giro l'ha vista (partita di prima della v47), null adesso: un'altra dashboard le ha già scritte
+  const scritte = archivioTransazioni({ 'eventi/e1': Object.assign({}, visto) });
+  const { FB: FS } = archivioNuovo(SUP, scritte.extra);
+  DO.avviaPagina('admin', () => {});
+  await FS.utente();
+  const senzaOre = Object.assign({}, atteso, { primaPiattaforma: undefined, dopoPiattaforma: undefined });
+  assert.equal(await FS.aggiornaDallaPiattaforma('e1', senzaOre, campi, 'nota'), false);
+  assert.equal(scritte.scritte.length, 0);
   // uguale (progettoId e inviata assenti sul documento contano come '' e false; ritrovo e fine assenti come '')
   const arc = archivioTransazioni({ 'eventi/e1': Object.assign({}, visto) });
   delete arc.docs['eventi/e1'].inviata;
   delete arc.docs['eventi/e1'].convocazione;
   delete arc.docs['eventi/e1'].fine;
+  delete arc.docs['eventi/e1'].primaPiattaforma;
+  delete arc.docs['eventi/e1'].dopoPiattaforma;
   const { FB } = archivioNuovo(SUP, arc.extra);
   DO.avviaPagina('admin', () => {});
   await FB.utente();
-  assert.equal(await FB.aggiornaDallaPiattaforma('e1', atteso, campi, 'Collegata alla piattaforma (2627-SA-042)'), true);
+  assert.equal(await FB.aggiornaDallaPiattaforma('e1', senzaOre, campi, 'Collegata alla piattaforma (2627-SA-042)'), true);
   assert.equal(arc.scritte.length, 1);
   assert.equal(arc.scritte[0].tipo, 'update');
   assert.equal(arc.scritte[0].path, 'eventi/e1');

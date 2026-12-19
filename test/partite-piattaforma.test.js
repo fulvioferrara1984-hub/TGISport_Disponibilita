@@ -311,7 +311,16 @@ test('daRileggere', () => {
 
 test('atteso', () => {
   assert.deepEqual(P.atteso(pa({ progettoId: undefined, inviata: undefined })),
-    { progettoId: '', data: '2026-11-20', titolo: 'Venezia-Napoli', orario: '20:45', inviata: false, stato: 'assegnato', convocazione: '', fine: '' });
+    { progettoId: '', data: '2026-11-20', titolo: 'Venezia-Napoli', orario: '20:45', inviata: false, stato: 'assegnato', convocazione: '', fine: '',
+      primaPiattaforma: null, dopoPiattaforma: null });
+});
+
+test('atteso: anche le ore della piattaforma, assente diverso da null', () => {
+  const a = P.atteso(pa({ primaPiattaforma: 3, dopoPiattaforma: 2.5 }));
+  assert.deepEqual([a.primaPiattaforma, a.dopoPiattaforma], [3, 2.5]);
+  const v = P.atteso(vecchia());
+  assert.ok('primaPiattaforma' in v && 'dopoPiattaforma' in v);
+  assert.deepEqual([v.primaPiattaforma, v.dopoPiattaforma], [undefined, undefined]);
 });
 
 test('testoAvviso', () => {
@@ -467,8 +476,30 @@ test('allineamento: ore cambiate su partita inviata → da rimandare con la nota
 test('allineamento: nota delle ore con la virgola, Disponibilità per null, vecchio assente senza freccia', () => {
   const a = P.allineamento(pa({ primaPiattaforma: 4, dopoPiattaforma: 2 }), ev(), REGOLE, OGGI, { ore: { prima: null, dopo: 2.5 } });
   assert.equal(a.nota, 'Dalla piattaforma: ore prima 4 → Disponibilità, ore dopo 2 → 2,5');
+  // da assente a null non cambia nulla (ore di Disponibilità prima e dopo): il campo si scrive, la nota non lo dice
   const b = P.allineamento(vecchia(), ev({ ko: '18:00' }), REGOLE, OGGI, { ore: { prima: 3, dopo: null } });
-  assert.equal(b.nota, 'Dalla piattaforma: KO 20:45 → 18:00, ore prima 3, ore dopo Disponibilità');
+  assert.equal(b.nota, 'Dalla piattaforma: KO 20:45 → 18:00, ore prima 3');
+  assert.equal(b.campi.dopoPiattaforma, null);
+});
+
+test('nota delle ore: decimali arrotondati a due cifre', () => {
+  const a = P.allineamento(pa({ primaPiattaforma: 0 }), ev(), REGOLE, OGGI, { ore: { prima: 1.3333333333, dopo: null } });
+  assert.equal(a.nota, 'Dalla piattaforma: ore prima 0 → 1,33');
+  assert.equal(a.campi.primaPiattaforma, 1.3333333333);
+});
+
+test('collegamento senza ore nella piattaforma: i campi si scrivono, la nota dice solo il collegamento', () => {
+  const c = P.collegamento(vecchia({ progettoId: '' }), ev(), REGOLE, OGGI, { prima: null, dopo: null });
+  assert.equal(c.nota, 'Collegata alla piattaforma (2627-SA-042)');
+  assert.deepEqual([c.campi.primaPiattaforma, c.campi.dopoPiattaforma, c.rimanda], [null, null, false]);
+  // allineamento con le sole ore da assenti a null: si scrivono con una nota chiara
+  const a = P.allineamento(vecchia(), ev(), REGOLE, OGGI, { ore: { prima: null, dopo: null } });
+  assert.equal(a.nota, 'Dalla piattaforma: nessuna ora, restano quelle di Disponibilità');
+  // se l'operatore aveva altri orari (ripristino da backup) la convocazione torna da inviare e la nota dice perché
+  const r = P.collegamento(vecchia({ progettoId: '', inviata: true, stato: 'confermato', convocazioneCalcolata: '17:45', fineCalcolata: '23:15' }),
+    ev(), REGOLE, OGGI, { prima: null, dopo: null });
+  assert.equal(r.rimanda, true);
+  assert.equal(r.nota, 'Collegata alla piattaforma (2627-SA-042); Dalla piattaforma: ore prima Disponibilità, ore dopo Disponibilità: convocazione da rimandare');
 });
 
 test('allineamento: ore cambiate con ritrovo e fine a mano → campi aggiornati, niente da rimandare', () => {
@@ -509,6 +540,20 @@ test('collegamento dopo il rilascio: partita inviata senza campi prende le ore',
   const c = P.collegamento(vecchia({ progettoId: '', inviata: true, stato: 'confermato' }), ev(), REGOLE, OGGI, { prima: 3, dopo: 2.5 });
   assert.equal(c.campi.primaPiattaforma, 3);
   assert.equal(c.rimanda, true);
+});
+
+test('collegamento dopo un ripristino da backup: l\'operatore ha già gli orari della piattaforma, niente da rimandare', () => {
+  // il backup non ha progettoId né ore: la partita torna libera, con ritrovo e fine dati all'operatore (colonne G e I)
+  const ripristinata = vecchia({ progettoId: '', inviata: true, stato: 'confermato', convocazioneCalcolata: '17:45', fineCalcolata: '23:15' });
+  const c = P.collegamento(ripristinata, ev(), REGOLE, OGGI, { prima: 3, dopo: 2.5 });
+  assert.deepEqual([c.campi.primaPiattaforma, c.campi.dopoPiattaforma, c.rimanda], [3, 2.5, false]);
+  assert.ok(!('inviata' in c.campi) && !('stato' in c.campi));
+  // ore cambiate nella piattaforma dopo il backup: l'operatore ha 17:45, ora il ritrovo è 18:45 → da rimandare
+  const cambiate = P.collegamento(ripristinata, ev(), REGOLE, OGGI, { prima: 2, dopo: 2.5 });
+  assert.deepEqual([cambiate.rimanda, cambiate.campi.convocazioneCalcolata], [true, '18:45']);
+  // la piattaforma ha le ore di Disponibilità, ma l'operatore aveva quelle della piattaforma di allora → da rimandare
+  const uguali = P.collegamento(ripristinata, ev(), REGOLE, OGGI, { prima: 4, dopo: 2 });
+  assert.deepEqual([uguali.rimanda, uguali.campi.convocazioneCalcolata, uguali.campi.fineCalcolata], [true, '16:45', '22:45']);
 });
 
 test('giro: passa le ore della piattaforma a crea, collega e allinea', () => {
