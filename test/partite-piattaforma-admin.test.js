@@ -196,6 +196,28 @@ test('riquadro: la data della riga passa da DO.esc', async () => {
   } finally { delete global.document; }
 });
 
+test('riquadro: Collega a «…» avvisa quando la convocazione già inviata torna da inviare', async () => {
+  const { avvisi } = prepara();
+  DO.dati.leggiCompetizioniPiattaforma = async () => [{ nome: 'SERIE A', nomeDisponibilita: '', orePrima: 3, oreDopo: 2.5 }];
+  const dubbio = ev({ id: 'p7', squadraA: 'STADE RENNAIS', squadraB: 'OLYMPIACOS', data: '2026-11-24' });
+  // inviata con le ore di Disponibilità (ritrovo 16:45): con quelle della piattaforma diventa 17:45
+  DO.admin.eventi = [pa({ id: 'c1', titolo: 'Rennais-Olympiacos', data: '2026-11-24', inviata: true, stato: 'confermato', primaPiattaforma: undefined, dopoPiattaforma: undefined })];
+  DO.admin.solaLettura = true;
+  await DO.partiteAdmin.esegui([dubbio]);
+  DO.admin.solaLettura = false;
+  avvisi.length = 0;
+  await DO.partiteAdmin.clic({ dataset: { azione: 'collega', id: 'p7|c1' }, disabled: false });
+  assert.deepEqual(avvisi, [{ testo: 'Partita collegata: la convocazione è da rimandare (orari cambiati dalla piattaforma).', tipo: 'ok', durata: 8000 }]);
+  // senza nulla da rimandare nessun avviso
+  DO.admin.eventi = [pa({ id: 'c1', titolo: 'Rennais-Olympiacos', data: '2026-11-24' })];
+  DO.admin.solaLettura = true;
+  await DO.partiteAdmin.esegui([dubbio]);
+  DO.admin.solaLettura = false;
+  avvisi.length = 0;
+  await DO.partiteAdmin.clic({ dataset: { azione: 'collega', id: 'p7|c1' }, disabled: false });
+  assert.deepEqual(avvisi, []);
+});
+
 test('riquadro: Collega e Crea nuova passano le ore della piattaforma', async () => {
   const { scritture } = prepara();
   DO.dati.leggiCompetizioniPiattaforma = async () => [{ nome: 'SERIE A', nomeDisponibilita: '', orePrima: 3, oreDopo: 2.5 }];

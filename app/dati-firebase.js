@@ -836,8 +836,9 @@
   }
 
   // Collegamento, allineamento, annullamento, ripristino, scollegamento: in una transazione che rilegge la partita e scrive solo se
-  // è ancora come il giro l'ha vista (atteso: progettoId, data, titolo, orario, inviata, stato, sempre tutti e sei: una chiave mancante vale ''/false/undefined; se uno è cambiato nel frattempo,
-  // per esempio il supervisore ha salvato la finestra dell'evento, non si scrive). true = scritta.
+  // è ancora come il giro l'ha vista (atteso: DO.partitePiattaforma.atteso, dieci chiavi: progettoId, data, titolo, orario, inviata, stato,
+  // ritrovo e fine scritti a mano, ore prima e dopo della piattaforma; una chiave mancante vale ''/false/undefined; se una è cambiata
+  // nel frattempo, per esempio il supervisore ha salvato la finestra dell'evento, non si scrive). true = scritta.
   async function aggiornaDallaPiattaforma(id, atteso, campi, nota) {
     const rif = F.doc(db, 'eventi', id);
     let scritto = false;
@@ -846,8 +847,9 @@
       const d = await t.get(rif);
       if (!d.exists()) return;
       const e = d.data();
-      // anche ritrovo e fine scritti a mano: un override scritto mentre gira il giro vince (assenti contano come '')
-      const uguale = ['progettoId', 'data', 'titolo', 'orario', 'inviata', 'stato', 'convocazione', 'fine'].every((k) => {
+      // anche ritrovo e fine scritti a mano: un override scritto mentre gira il giro vince (assenti contano come '');
+      // anche le ore della piattaforma, con assente (undefined) diverso da null
+      const uguale = ['progettoId', 'data', 'titolo', 'orario', 'inviata', 'stato', 'convocazione', 'fine', 'primaPiattaforma', 'dopoPiattaforma'].every((k) => {
         const a = atteso || {};
         if (k === 'progettoId' || k === 'convocazione' || k === 'fine') return (e[k] || '') === (a[k] || '');
         if (k === 'inviata') return !!e.inviata === !!a.inviata;
