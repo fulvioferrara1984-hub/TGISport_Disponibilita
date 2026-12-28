@@ -1,5 +1,5 @@
 /* Disponibilità Ops — stile.
- * Carattere aziendale Montserrat e una sola scala di grandezze, uguale su computer e telefono:
+ * Caratteri aziendali Hanken Grotesk (testo) e Barlow Condensed ExtraBold (titoli) e una sola scala di grandezze, uguale su computer e telefono:
  * 28 titoli di pagina · 20 settimana, finestre, orari e numeri · 16 titoli delle schede, giorni ed eventi ·
  * 14 testo, campi e tasti · 12 testo secondario. Orari e date in grassetto con cifre allineate.
  * L'anello del logo (da ciano a blu) compare solo come linea di segnale: testata, menu, oggi.
@@ -7,67 +7,86 @@
  * :root[data-tema="chiaro"] ridefinisce solo ciò che cambia. Fuori da questi due blocchi niente colori scritti a mano,
  * tranne il velo di dialog::backdrop: i browser più vecchi non gli passano le variabili. */
 @font-face {
-  font-family: 'Montserrat';
-  font-style: normal;
+  font-family: 'Hanken Grotesk';
+  src: url('font/hanken-grotesk-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
-  src: url('font/montserrat-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('font/barlow-condensed-extrabold-latin.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+:root[data-tema="chiaro"] ridefinisce solo ciò che cambia. Fuori da questi due blocchi niente colori scritti a mano,
+ * tranne il velo di dialog::backdrop: i browser più vecchi non gli passano le variabili. */
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('font/hanken-grotesk-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('font/barlow-condensed-extrabold-latin.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
 }
 :root {
+  --display: 'Barlow Condensed', 'Hanken Grotesk', sans-serif;
   color-scheme: dark;
   /* fondi */
-  --sfondo: #05070d;
-  --pannello: #0d1322;
-  --lato: #080c16;
-  --campo: #0a1020;
-  --intestazione-tabella: #111a2e;
-  --riga-sopra: #141e36;
-  --vuoto: rgba(255,255,255,.06);
-  --hover: rgba(255,255,255,.05);
-  --voce-attiva: rgba(255,255,255,.07);
-  --velo: rgba(0,0,0,.6);
-  --vetro: rgba(8,12,22,.92);
+  --sfondo: #0b1236;
+  --pannello: #18214a;
+  --lato: #0b1236;
+  --campo: #0b1236;
+  --intestazione-tabella: #18214a;
+  --riga-sopra: #1e2857;
+  --vuoto: rgba(255, 255, 255, .06);
+  --hover: rgba(255, 255, 255, .05);
+  --voce-attiva: rgba(0, 242, 255, .12);
+  --velo: rgba(11, 18, 54, .72);
+  --vetro: rgba(24, 33, 74, .92);
   /* testi e linee */
-  --inchiostro: #eef1f8;
-  --inchiostro-2: #b4bccd;
-  --inchiostro-3: #7b859b;
-  --linea: rgba(255,255,255,.07);
-  --linea-forte: rgba(255,255,255,.14);
+  --inchiostro: #ffffff;
+  --inchiostro-2: #a9a9b2;
+  --inchiostro-3: #8a93ad;
+  --linea: #28315c;
+  --linea-forte: #3a4470;
   /* il blu: pieno per fondi e bordi; per i testi --link e, sui fondi tenui, --accento-scuro */
-  --accento: #1f5cff;
-  --accento-scuro: #8fb4ff;
-  --accento-sopra: #1a4fe0;
-  --accento-tenue: rgba(31,92,255,.16);
-  --link: #6ea2ff;
+  --accento: #00f2ff;
+  --accento-scuro: #00f2ff;
+  --accento-sopra: #00abff;
+  --accento-tenue: rgba(0, 242, 255, .14);
+  --link: #00f2ff;
   /* il ciano del logo: «oggi» e Remote Support */
-  --segnale: #00b8d9;
-  --segnale-testo: #4fc3ff;
+  --segnale: #00f2ff;
+  --segnale-testo: #00f2ff;
   --segnale-tenue: rgba(79,195,255,.14);
   /* on-site e Remote TL */
   --viola: #b48cff;
   --viola-tenue: rgba(180,140,255,.14);
   --viola-fondo: rgba(180,140,255,.06);
   /* stati */
-  --ok: #4cc77a;
-  --ok-tenue: rgba(76,199,122,.14);
-  --attenzione: #ff9a3c;
-  --attenzione-tenue: rgba(255,154,60,.14);
-  --errore: #ff6259;
-  --errore-tenue: rgba(255,98,89,.14);
-  --errore-sopra: #ff7d75;
+  --ok: #d4ff3b;
+  --ok-tenue: rgba(212, 255, 59, .14);
+  --attenzione: #ffa92e;
+  --attenzione-tenue: rgba(255, 169, 46, .14);
+  --errore: #ff6f5e;
+  --errore-tenue: rgba(255, 90, 71, .12);
+  --errore-sopra: #ff8275;
   /* testo sui fondi pieni */
-  --su-accento: #ffffff;
-  --su-errore: #0d1322;
-  --su-stato: #05070d;
-  --barra-versione: #1f5cff;
-  --avviso-ok: #13653a;
-  --avviso-errore: #a32520;
+  --su-accento: #0b1236;
+  --su-errore: #0b1236;
+  --su-stato: #0b1236;
+  --barra-versione: #00f2ff;
+  --avviso-ok: #d4ff3b;
+  --avviso-errore: #ff5a47;
   /* bordi dei riquadri colorati */
-  --bordo-info: rgba(31,92,255,.4);
-  --bordo-ok: rgba(76,199,122,.35);
-  --bordo-attenzione: rgba(255,154,60,.35);
-  --bordo-errore: rgba(255,98,89,.35);
+  --bordo-info: rgba(0, 242, 255, .4);
+  --bordo-ok: rgba(212, 255, 59, .35);
+  --bordo-attenzione: rgba(255, 169, 46, .35);
+  --bordo-errore: rgba(255, 90, 71, .35);
   --bordo-viola: rgba(180,140,255,.35);
   /* ombre */
   --ombra: none;
@@ -75,20 +94,20 @@
   --ombra-menu: 0 10px 24px rgba(0,0,0,.45);
   --ombra-barra: 0 -8px 24px -16px rgba(0,0,0,.6);
   /* marchio e decorazioni */
-  --marchio-gradiente: linear-gradient(90deg, #00e8fe, #0018fe);
-  --anello-gradiente: conic-gradient(from 150deg, transparent 0 9%, #00e8fe 9%, #0018fe 100%);
+  --marchio-gradiente: #00f2ff;
+  --anello-gradiente: conic-gradient(from 150deg, transparent 0 9%, #00f2ff 9% 100%);
   --anello: .3;
-  --alone: radial-gradient(60% 60% at 70% 30%, rgba(40,70,255,.22), transparent 70%), radial-gradient(40% 50% at 20% 10%, rgba(0,232,254,.10), transparent 70%);
+  --alone: none;
   /* quanto resta del colore di una competizione, mescolato con il bianco */
   --schiarisci: 62%;
-  --freccia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23b4bccd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --freccia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23a9a9b2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --raggio: 16px;
   --t-12: 12px;
   --t-14: 14px;
   --t-16: 16px;
   --t-20: 20px;
   --t-28: 28px;
-  font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: var(--t-14);
   color: var(--inchiostro);
   background: var(--sfondo);
@@ -96,55 +115,61 @@
 }
 :root[data-tema="chiaro"] {
   color-scheme: light;
-  --sfondo: #edf0f5;
+  --sfondo: #ededea;
   --pannello: #ffffff;
   --lato: #ffffff;
   --campo: #ffffff;
-  --intestazione-tabella: #f8f9fc;
-  --riga-sopra: #f7f9ff;
-  --vuoto: #eff2f6;
-  --hover: #f1f4f9;
-  --voce-attiva: #e8edff;
-  --velo: rgba(15,24,48,.4);
-  --vetro: rgba(255,255,255,.92);
-  --inchiostro: #0f1830;
-  --inchiostro-2: #4f5a70;
-  --inchiostro-3: #808ba0;
-  --linea: #dde2eb;
-  --linea-forte: #c6cdda;
-  --accento: #0b2ff0;
-  --accento-scuro: #0822c4;
-  --accento-sopra: #0822c4;
-  --accento-tenue: #e8edff;
-  --link: #0b2ff0;
-  --segnale-testo: #00708a;
+  --intestazione-tabella: #f6f6f3;
+  --riga-sopra: #f6f6f3;
+  --vuoto: #e4e4e0;
+  --hover: #e4e4e0;
+  --voce-attiva: rgba(0, 96, 255, .10);
+  --velo: rgba(11, 18, 54, .40);
+  --vetro: rgba(255, 255, 255, .94);
+  --inchiostro: #0b1236;
+  --inchiostro-2: #55555e;
+  --inchiostro-3: #656570;
+  --linea: #c9c9c4;
+  --linea-forte: #a9a9b2;
+  --accento: #0060ff;
+  --accento-scuro: #0047c8;
+  --accento-sopra: #004bd2;
+  --accento-tenue: rgba(0, 96, 255, .10);
+  --link: #005af0;
+  --segnale-testo: #005af0;
   --segnale-tenue: #e2f8fc;
   --viola: #7a3fc4;
   --viola-tenue: #f4eefc;
   --viola-fondo: #faf7fe;
-  --ok: #137a41;
-  --ok-tenue: #e7f6ee;
-  --attenzione: #a85000;
-  --attenzione-tenue: #fff4e0;
-  --errore: #c62f28;
-  --errore-tenue: #fdecea;
-  --errore-sopra: #a32520;
+  --ok: #3f6b12;
+  --ok-tenue: #edf4e0;
+  --attenzione: #8a4a00;
+  --attenzione-tenue: #faeedd;
+  --errore: #b82a19;
+  --errore-tenue: #fbe8e4;
+  --errore-sopra: #9e2315;
   --su-errore: #ffffff;
   --su-stato: #ffffff;
-  --barra-versione: #0f1830;
-  --bordo-info: #c7d2ff;
-  --bordo-ok: #bfe5cf;
-  --bordo-attenzione: #f2d7a6;
-  --bordo-errore: #f3c3bf;
+  --barra-versione: #0b1236;
+  --bordo-info: rgba(0, 96, 255, .4);
+  --bordo-ok: #c7dca3;
+  --bordo-attenzione: #e3c79c;
+  --bordo-errore: #ebbdb4;
   --bordo-viola: #d9c9ff;
-  --ombra: 0 1px 2px rgba(15,24,48,.04), 0 8px 24px rgba(15,24,48,.05);
-  --ombra-finestra: 0 20px 40px rgba(15,24,48,.2);
-  --ombra-menu: 0 10px 24px rgba(15,24,48,.15);
+  --ombra: 0 1px 2px rgba(11, 18, 54, .05), 0 8px 24px rgba(11, 18, 54, .06);
+  --ombra-finestra: 0 20px 40px rgba(11, 18, 54, .2);
+  --ombra-menu: 0 10px 24px rgba(11, 18, 54, .15);
   --ombra-barra: 0 -8px 24px -16px rgba(15,24,48,.25);
   --anello: .14;
-  --alone: radial-gradient(50% 60% at 75% 20%, rgba(11,47,240,.07), transparent 70%);
+  --alone: none;
   --schiarisci: 100%;
-  --freccia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235a606d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --freccia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2355555e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --su-accento: #ffffff;
+  --segnale: #0b1236;
+  --marchio-gradiente: #0b1236;
+  --avviso-ok: #3f6b12;
+  --avviso-errore: #b82a19;
 }
 
 * { box-sizing: border-box; }
@@ -1104,3 +1129,6 @@ body:not(.entrato) .lato, body:not(.entrato) .barra-pagina { display: none; }
 .reg-precedenti { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
 .reg-precedenti li { display: grid; gap: 2px; font-size: var(--t-14); }
 .reg-precedenti small { font-size: var(--t-12); color: var(--inchiostro-2); }
+
+/* ---------- marchio 2027: i titoli in Barlow Condensed maiuscolo ---------- */
+h1, h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .005em; line-height: 1.05; }
