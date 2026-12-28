@@ -132,10 +132,10 @@ test('ogni logo ha le due versioni', () => {
     const chiari = html.match(/<img\b[^>]*class="[^"]*logo-chiaro[^>]*>/g) || [];
     assert.ok(scuri.length >= 2, nome + ': loghi per lo scuro ' + scuri.length);
     assert.equal(scuri.length, chiari.length, nome);
-    for (const img of scuri) assert.ok(img.includes('src="Logo/TGI-Sport_white.png"'), img);
-    for (const img of chiari) assert.ok(img.includes('src="Logo/TGI-Sport_navy.png"'), img);
+    for (const img of scuri) assert.ok(img.includes('src="Logo/TGI-Sport_white.svg"'), img);
+    for (const img of chiari) assert.ok(img.includes('src="Logo/TGI-Sport_navy.svg"'), img);
   }
-  assert.ok(fs.existsSync(path.join(__dirname, '..', 'Logo', 'TGI-Sport_white.png')));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'Logo', 'TGI-Sport_white.svg')));
 });
 
 test('interruttori nelle pagine: icona in testata per gli operatori, nei moduli di accesso con il testo', () => {
