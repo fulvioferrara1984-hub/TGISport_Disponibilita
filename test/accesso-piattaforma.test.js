@@ -128,26 +128,32 @@ test('dal modulo si entra nella piattaforma, senza ricaricare la pagina', async 
   await p.FB.utente();
   assert.deepEqual(await p.FB.accediSupervisore('Anna@x.it', 'password', true), { admin: true, email: 'anna@x.it' });
   assert.ok(p.chiamate.includes('entra [DEFAULT]') && !p.chiamate.includes('entra supervisori'), p.chiamate.join());
-  assert.ok(p.chiamate.includes('persistenza [DEFAULT] browserLocalPersistence'));
+  // l'accesso resta dove lo tiene la piattaforma: spostarlo in un'altra memoria del browser separerebbe le due uscite
+  assert.ok(!p.chiamate.some((c) => c.startsWith('persistenza')), p.chiamate.join());
   assert.equal(p.accessi.supervisori.currentUser.uid, 'u-anna');
   await pausa();
   assert.equal(p.ricariche, 0);
 });
 
-test('senza «Ricorda»: accesso solo per questa scheda e nessuna copia dei dati sul computer', async () => {
+test('sotto la piattaforma «Ricorda» non conta: l\'accesso è uno solo, e la copia dei dati lo segue', async () => {
   nuovoComputer();
   const p = pagina(null);
   await p.FB.utente();
   await p.FB.accediSupervisore('anna@x.it', 'password', false);
-  assert.ok(p.chiamate.includes('persistenza [DEFAULT] browserSessionPersistence'));
-  let q = pagina(persona('anna'));   // la stessa scheda, ricaricata
+  assert.ok(!p.chiamate.some((c) => c.startsWith('persistenza')), p.chiamate.join());
+  const q = pagina(persona('anna'));
   await q.FB.utente();
-  assert.ok(!q.chiamate.includes('con copia'), q.chiamate.join());
-  assert.equal(DO.leggi('do-copia-di'), null);
-  await q.FB.accediSupervisore('anna@x.it', 'password', true);   // e poi con «Ricorda»
-  q = pagina(persona('anna'));
-  await q.FB.utente();
-  assert.ok(q.chiamate.includes('con copia'));
+  assert.ok(q.chiamate.includes('con copia'), q.chiamate.join());
+});
+
+test('password sbagliata nel modulo: chi è dentro la piattaforma ci resta', async () => {
+  nuovoComputer();
+  const p = pagina(persona('mario'), { extra: { signInWithEmailAndPassword: async () => { throw Object.assign(new Error('no'), { code: 'auth/invalid-credential' }); } } });
+  await p.FB.utente();
+  p.chiamate.length = 0;
+  await assert.rejects(p.FB.accediSupervisore('mario@x.it', 'sbagliata', true), { message: 'Email o password errata.' });
+  assert.deepEqual(p.chiamate, []);
+  assert.equal(p.accessi['[DEFAULT]'].currentUser.uid, 'u-mario');
 });
 
 test('chi non è admin o ops: non entra, ma resta dentro la piattaforma e senza copia dei dati', async () => {
@@ -203,6 +209,44 @@ test('regole che negano a chi per lo staff è supervisore: non si rientra da sol
   assert.deepEqual(await p.FB.utente(), { admin: true, email: 'bea@x.it' });
 });
 
+// Firebase chiude da sé la copia dell'accesso quando il gettone non si rinnova più (password cambiata altrove, account disattivato)
+test('accesso revocato: si torna al modulo una volta sola, anche per l\'admin iniziale, che entra senza letture', async () => {
+  for (const nome of ['capo', 'anna']) {
+    nuovoComputer();
+    const p = pagina(persona(nome));
+    const revoca = () => { p.accessi['[DEFAULT]'].currentUser.getIdToken = async () => { p.cambiaPiattaforma(null); throw Object.assign(new Error('scaduto'), { code: 'auth/user-token-expired' }); }; };
+    assert.equal((await p.FB.utente()).email, nome + '@x.it');
+    p.FB.ascolta(() => {});
+    revoca();
+    p.accessi.supervisori.currentUser = null;
+    await negaTutto(p);
+    assert.deepEqual(p.messaggi, ['Sessione scaduta: accedi di nuovo.']);
+    assert.ok(p.chiamate.includes('cancella copia'), p.chiamate.join());
+    assert.equal(await p.FB.utente(), null);
+    assert.equal(p.ricariche, 0);
+  }
+});
+
+test('scaduta solo la copia, la piattaforma è ancora dentro: si rientra senza messaggi e senza perdere la copia dei dati', async () => {
+  nuovoComputer();
+  const p = pagina(persona('anna'));
+  await p.FB.utente();
+  p.FB.ascolta(() => {});
+  p.chiamate.length = 0;   // la prima apertura cancella già di suo
+  p.accessi.supervisori.currentUser = null;
+  await negaTutto(p);
+  assert.deepEqual(p.messaggi, ['']);
+  assert.ok(!p.chiamate.includes('cancella copia'));
+  assert.deepEqual(await p.FB.utente(), { admin: true, email: 'anna@x.it' });
+});
+
+test('dashboard aperta con un accesso già revocato: il modulo, non «non hai accesso»', async () => {
+  nuovoComputer();
+  const revocato = async () => { p.cambiaPiattaforma(null); throw Object.assign(new Error('scaduto'), { code: 'auth/user-token-expired' }); };
+  const p = pagina(persona('anna', { getIdToken: revocato }), { extra: { getDoc: async () => { p.accessi.supervisori.currentUser = null; throw Object.assign(new Error('no'), { code: 'permission-denied' }); } } });
+  assert.equal(await p.FB.utente(), null);
+});
+
 test('password cambiata dalla dashboard: si cambia nella piattaforma e l\'accesso si copia di nuovo', async () => {
   nuovoComputer();
   const p = pagina(persona('anna'));
@@ -215,11 +259,12 @@ test('password cambiata dalla dashboard: si cambia nella piattaforma e l\'access
   assert.deepEqual(p.chiamate, ['riautentica u-anna', 'password', 'copia u-anna']);
 });
 
-test('Esci: porta alla pagina di uscita della piattaforma, con la copia già cancellata', async () => {
+test('Esci: chiude subito anche l\'accesso della piattaforma e passa dalla sua pagina di uscita, che riporta qui', async () => {
   nuovoComputer();
   const p = pagina(persona('anna'));
   await p.FB.utente();
-  assert.equal(await p.FB.esci(), '/sign-out');
+  assert.equal(await p.FB.esci(), '/sign-out?from=availability');
+  assert.ok(p.chiamate.includes('esce [DEFAULT]'), p.chiamate.join());   // anche se la rete cade prima della pagina di uscita
   assert.ok(p.chiamate.includes('cancella copia'));
   assert.equal(DO.leggi('do-copia-di'), null);
   assert.equal(p.ricariche, 0);

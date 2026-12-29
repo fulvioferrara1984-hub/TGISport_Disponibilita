@@ -20,8 +20,8 @@
   let piattaforma = null, rifiutato = '', ricaricata = false;
   const ingresso = () => piattaforma || auth;   // dove si entra e si cambia la password
   const COPIA_DI = 'do-copia-di';               // uid di chi ha la copia dei dati su questo computer (la cancella anche /sign-out)
-  const SOLO_SCHEDA = 'do-solo-scheda';         // entrati senza «Ricorda»: niente copia dei dati sul computer
   const NO_ACCESSO = 'Questa email non ha accesso alla dashboard: chiedi a un supervisore.';
+  const SCADUTA = 'Sessione scaduta: accedi di nuovo.';
 
   function configura(r, scaduta) {
     ruolo = r;
@@ -47,8 +47,8 @@
     });
     await ingresso().authStateReady();
     const uid = (piattaforma && piattaforma.currentUser && piattaforma.currentUser.uid) || null;
-    // la dashboard tiene una copia dei dati sul computer (solo con "Ricorda"): si apre subito, poi si aggiorna
-    cachePersistente = piattaforma ? !!uid && !DO.leggi(SOLO_SCHEDA) : ruolo === 'admin' && DO.ricordato();
+    // la dashboard tiene una copia dei dati sul computer (su GitHub Pages solo con "Ricorda"): si apre subito, poi si aggiorna
+    cachePersistente = piattaforma ? !!uid : ruolo === 'admin' && DO.ricordato();
     let archivio = apriArchivio(cachePersistente);
     // la copia lasciata da un'altra persona, o da chi è uscito, si cancella prima di leggere qualunque cosa
     if (piattaforma && DO.leggi(COPIA_DI) !== uid) {
@@ -101,14 +101,32 @@
   // Codice cambiato, operatore disattivato, password supervisori cambiata: si torna all'accesso.
   async function negato(e, messaggio, avvisa = true) {
     if (!e || e.code !== 'permission-denied') throw traduci(e);
-    // sotto la piattaforma si rientra da soli: chi è appena stato rifiutato no, o si andrebbe avanti all'infinito
-    if (piattaforma && messaggio === NO_ACCESSO && auth.currentUser) rifiutato = auth.currentUser.uid;
+    if (piattaforma && messaggio === NO_ACCESSO) {
+      // Firebase ha già chiuso la copia dell'accesso: non è un permesso tolto, è un accesso che non si rinnova più
+      if (!auth.currentUser) return copiaScaduta();
+      // sotto la piattaforma si rientra da soli: chi è appena stato rifiutato no, o si andrebbe avanti all'infinito
+      rifiutato = auth.currentUser.uid;
+    }
     await F.signOut(auth).catch(() => {});
     operatoreCorrente = null;
     // collega tolto dall'elenco: via anche la copia dei dati sul dispositivo (compensi compresi), come con «Esci»
     if (messaggio === NO_ACCESSO) await cancellaCopiaLocale();
     if (avvisa && alloScadere) alloScadere(messaggio);
     throw new Error(messaggio);
+  }
+
+  // L'accesso della piattaforma vale ancora? Se è stato revocato (password cambiata altrove, account disattivato) Firebase lo chiude qui
+  const ancoraValido = async () => !!piattaforma.currentUser && piattaforma.currentUser.getIdToken(true).then(() => true, () => false);
+
+  // Se vale ancora si rientra senza dire niente; se no si torna al modulo, senza la copia dei dati
+  async function copiaScaduta() {
+    const uid = piattaforma.currentUser ? piattaforma.currentUser.uid : '', vale = await ancoraValido();
+    if (!vale) {
+      rifiutato = uid;
+      await cancellaCopiaLocale();
+    }
+    if (alloScadere) alloScadere(vale ? '' : SCADUTA);
+    throw new Error(SCADUTA);
   }
 
   // ---------- codici operatore ----------
@@ -161,10 +179,12 @@
     if (ruolo === 'admin') {
       const accesso = u.uid === rifiutato ? null : await accessoDashboard(u);
       if (accesso) return accesso;
+      const chiusa = !auth.currentUser;   // da Firebase, durante la lettura del ruolo: l'accesso non si rinnova più
       await F.signOut(auth);
       if (!piattaforma) return null;
       // resta dentro la piattaforma, ma senza copia dei dati della dashboard
       await cancellaCopiaLocale();
+      if (chiusa && !(await ancoraValido())) return null;
       return u.emailVerified ? { negato: true, email: normalizzaEmail(u.email) } : null;
     }
     if (!u.email || !u.email.endsWith('@' + DOMINIO_OPERATORI)) { await F.signOut(auth); return null; }
@@ -253,7 +273,8 @@
     await avvia();
     email = controllaEmail(email);
     const porta = ingresso();
-    await F.setPersistence(porta, ricorda ? F.browserLocalPersistence : F.browserSessionPersistence);
+    // sotto la piattaforma l'accesso resta dove lo tiene lei: in un'altra memoria del browser le due uscite si separerebbero
+    if (!piattaforma) await F.setPersistence(porta, ricorda ? F.browserLocalPersistence : F.browserSessionPersistence);
     try {
       await F.signInWithEmailAndPassword(porta, email, password);
     } catch (e) {
@@ -269,8 +290,7 @@
     rifiutato = '';
     const accesso = await accessoDashboard(auth.currentUser);
     if (!accesso) { await F.signOut(auth); throw new Error(NO_ACCESSO); }   // della piattaforma non si esce
-    if (piattaforma) DO.scrivi(SOLO_SCHEDA, ricorda ? null : 1, false);
-    else DO.ricorda(ricorda);
+    if (!piattaforma) DO.ricorda(ricorda);
     return accesso;
   }
 
@@ -296,14 +316,17 @@
     throw informa('Se l\'account esiste, ti abbiamo mandato un\'email per scegliere una nuova password.');
   }
 
-  // Risponde con l'indirizzo dove andare: sotto la piattaforma è la sua pagina di uscita, che chiude l'accesso di tutte e due
+  // Risponde con l'indirizzo dove andare: sotto la piattaforma è la sua pagina di uscita, che cancella anche la copia dei suoi dati e riporta qui.
+  // L'accesso si chiude già adesso: se la rete cade prima di quella pagina, non resta sul computer
   async function esci() {
     await avvia();
     accessoSola = false;
     await F.signOut(auth).catch(() => {});
     // la copia dei dati sul computer se ne va con l'uscita
     await cancellaCopiaLocale();
-    return piattaforma ? '/sign-out' : '';
+    if (!piattaforma) return '';
+    await F.signOut(piattaforma).catch(() => {});
+    return '/sign-out?from=availability';
   }
 
   // Copia di Firestore salvata sul dispositivo: si chiude, si cancella e si riparte senza copia
@@ -404,7 +427,7 @@
     const errore = (e) => {
       if (fermo) return;
       // tutte le letture negate insieme (accesso tolto, sessione scaduta): si esce una volta sola
-      if (e.code === 'permission-denied') { fermo = true; negato(e, accessoSola || piattaforma ? NO_ACCESSO : 'Sessione scaduta: accedi di nuovo.').catch(() => {}); }
+      if (e.code === 'permission-denied') { fermo = true; negato(e, accessoSola || piattaforma ? NO_ACCESSO : SCADUTA).catch(() => {}); }
       else DO.avviso('Aggiornamento in tempo reale interrotto: ' + traduci(e).message, 'errore');
     };
     // Eventi e regole sono arrivati dopo: se le regole di Firestore non sono ancora aggiornate
@@ -499,7 +522,7 @@
   }
 
   async function scrivi(lavoro) {
-    try { return await lavoro(); } catch (e) { return negato(e, 'Sessione scaduta: accedi di nuovo.'); }
+    try { return await lavoro(); } catch (e) { return negato(e, SCADUTA); }
   }
 
   function segnaLetti(ids) {
@@ -982,7 +1005,7 @@
       await F.runTransaction(db, lavoro);
     } catch (e) {
       if (!e || !e.code) throw e;   // errori di controllo (posti, annullato…): così come sono
-      return negato(e, 'Sessione scaduta: accedi di nuovo.');
+      return negato(e, SCADUTA);
     }
     // degli altri campi il passo non tiene conto (i giorni di un deployment non si modificano)
     if (nuovi.posti) passiSupervisore.aggiungi(d.progettoId);
@@ -1088,7 +1111,7 @@
     } catch (e) {
       // regole non ancora pubblicate (le impostazioni si leggono ancora) oppure sessione davvero scaduta
       if (e && e.code === 'permission-denied' && await F.getDoc(F.doc(db, 'impostazioni', 'regole')).then(() => true, () => false)) throw new Error(SENZA_REGOLE_EVENTO);
-      return negato(e, 'Sessione scaduta: accedi di nuovo.');
+      return negato(e, SCADUTA);
     }
     const { senzaEmail, conEmail } = contattiEmail(extra);
     const inviate = conEmail.length
@@ -1174,7 +1197,7 @@
     try { return await lavoro(); } catch (e) {
       // regole non ancora pubblicate (le impostazioni si leggono ancora) oppure sessione davvero scaduta
       if (e && e.code === 'permission-denied' && await F.getDoc(F.doc(db, 'impostazioni', 'regole')).then(() => true, () => false)) throw new Error(SENZA_REGOLE_EVENTO);
-      return negato(e, 'Sessione scaduta: accedi di nuovo.');
+      return negato(e, SCADUTA);
     }
   }
 

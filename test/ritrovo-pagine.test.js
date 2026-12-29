@@ -81,3 +81,10 @@ test('finestra della partita: ore dalla piattaforma nel ritrovo automatico', () 
   assert.match(js, /dopoPiattaforma: inModifica\.dopoPiattaforma/);
   assert.match(js, /R\.notaFine\(/);
 });
+
+// sotto la piattaforma l'accesso è quello suo, che resta fino a «Esci»: la spunta non avrebbe effetto
+test('dashboard: «Ricorda» non si mostra sotto la piattaforma, e un rientro silenzioso non mostra avvisi', () => {
+  const js = leggi('app/admin.js');
+  assert.match(js, /\$\('accesso-ricorda'\)\.closest\('label'\)\.hidden = DO\.sottoPiattaforma\(\);/);
+  assert.match(js, /if \(messaggio\) DO\.avviso\(messaggio, 'errore'\);/);
+});

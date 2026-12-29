@@ -935,6 +935,7 @@
     document.body.classList.remove('entrato');
     $('btn-esci').hidden = true;
     $('accesso-demo').hidden = !DO.inDemo;
+    $('accesso-ricorda').closest('label').hidden = DO.sottoPiattaforma();
     let u = null;
     try {
       u = await DO.dati.utente();
@@ -1018,7 +1019,7 @@
   DO.avviaPagina('admin', (messaggio) => {
     if (ferma) { ferma(); ferma = null; }
     if (DO.calendario) DO.calendario.chiudi();
-    DO.avviso(messaggio, 'errore');
+    if (messaggio) DO.avviso(messaggio, 'errore');
     entra();
   });
   DO.mostraDemo();
