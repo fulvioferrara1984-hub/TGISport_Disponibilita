@@ -3,7 +3,7 @@
 Disponibilità e convocazioni dei freelance TGI Sport: prende il posto del file Excel delle convocazioni (fogli Convocazioni, Riepilogo, Consultivo, Impostazioni, Assenze). La piattaforma è solo operativa: niente fatture.
 
 - **`index.html` – operatori**: ognuno entra con il proprio codice personale, indica giorno per giorno se è *Disponibile*, *Parziale* (con gli orari) o *Non disponibile* e preme **Invia ai supervisori**. In alto trova **Le tue convocazioni** e le conferma (o dice che non può) con un tasto; quelle confermate e i deployment on-site si aggiungono al calendario del telefono con **📅 Aggiungi al calendario** (Google Calendar o file .ics per iPhone, Outlook e altri; il calendario non si aggiorna da solo: se l'orario cambia, l'evento vecchio si elimina e si aggiunge di nuovo). Su ogni convocazione e deployment on-site c'è **💬 Scrivi ai supervisori** per fare una domanda o mandare un messaggio; le risposte compaiono lì (*Nuovo messaggio*) e arrivano per email. Non vede compensi né note interne.
-- **`admin.html` – supervisori**, servita anche dalla piattaforma TGI Sport all'indirizzo `https://tgi-availability.web.app/availability/` (vedi [*Dashboard sotto la piattaforma*](#dashboard-sotto-la-piattaforma)):
+- **`admin.html` – supervisori**, servita dalla piattaforma TGI Sport all'indirizzo `https://tgi-availability.web.app/availability/` (vedi [*Dashboard sotto la piattaforma*](#dashboard-sotto-la-piattaforma)):
   - **Convocazioni**: partite e turni Remote TL e Remote Support della settimana; per ogni evento si sceglie l'operatore da un menu che mostra chi è disponibile, parziale, non disponibile o già impegnato; avviso di **doppio turno**; stati *da assegnare → da inviare → in attesa → confermato / rifiutato*, più *da sostituire* e *annullato*; **Annulla evento** su una convocazione inviata, in attesa o confermata e non ancora iniziata manda all'operatore un'email di annullamento (la conferma lo dice e un avviso riporta l'esito), e **Ripristina evento** la riporta **da inviare**, da mandare di nuovo (dalla versione 51); **Invia convocazioni** le rende visibili agli operatori e manda le email.
   - **Disponibilità**: griglia settimanale del team in tempo reale (passando su una casella si leggono nota e impegni del giorno), pannello per ogni giorno, **Richiedi disponibilità** per un periodo.
   - **Aggiornamenti**: invii delle disponibilità, conferme e rifiuti delle convocazioni, messaggi degli operatori (con **Rispondi**), stato delle richieste.
@@ -55,7 +55,7 @@ Pagine su GitHub Pages ──► Firebase (Firestore + Authentication)   dati e 
 Dalla versione 56 la dashboard si apre dalla piattaforma (*Tools → Operator availability*) già dentro. Stesso codice, due indirizzi:
 
 - **`https://tgi-availability.web.app/availability/`**: a ogni pubblicazione la piattaforma copia da `main` di questo repository `admin.html`, `app/` e `Logo/`. La pagina usa l'accesso della piattaforma (app Firebase predefinita dello stesso indirizzo) e ne tiene una copia solo in memoria (`updateCurrentUser`); *Esci* chiude l'accesso di tutte e due e passa da `/sign-out`, che cancella anche la copia dei dati della piattaforma e riporta qui. *Ricorda su questo computer* lì non c'è: l'accesso resta finché non si esce, come nella piattaforma. La copia dei dati sul computer è di una persona sola: se entra qualcun altro, o si esce, si cancella.
-- **GitHub Pages**: come prima, con il suo accesso.
+- **GitHub Pages**: dalla versione 57 `app/rimando.js`, primo script di `admin.html`, porta all'indirizzo nuovo con lo stesso `#`; prima cancella da quel browser la copia dei dati e l'accesso dei supervisori (non quelli degli operatori). **Per tornare al vecchio indirizzo** basta togliere quello script.
 
 Lì vale anche la CSP della piattaforma (`firebase/firebase.json`, voce `/availability/**`): niente codice scritto dentro `admin.html`, e uno script o un servizio di un altro sito va aggiunto prima a quell'elenco.
 
@@ -265,7 +265,7 @@ Prova: aprendo `mailto:prova@esempio.it` dal browser deve aprirsi una nuova emai
 Repository → **Settings → Pages** → *Deploy from a branch* → `main` / `(root)`.
 
 - operatori: `https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/`
-- supervisori: `https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/admin.html`, oppure dalla piattaforma `https://tgi-availability.web.app/availability/`
+- supervisori: `https://tgi-availability.web.app/availability/` (il vecchio `https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/admin.html` rimanda lì)
 
 ### 5. Primo accesso dei supervisori
 
