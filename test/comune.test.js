@@ -107,25 +107,60 @@ test('tipo di evento valido', () => {
 
 
 // ---------------------------------------------------------------- accessi in sola visualizzazione
-const SUP = ['fferrara@tgisport.com', 'ssolera@tgisport.com'];
-
+// ingresso unico: supervisore è chi nella piattaforma è admin o ops attivo (staff/{email}), oppure l'admin iniziale
 test('chi entra nella dashboard', () => {
-  const t = (campi) => DO.tipoAccesso(Object.assign({ email: 'x@y.it', verificata: true, supervisori: SUP, inElenco: false }, campi));
-  assert.equal(t({ email: 'fferrara@tgisport.com' }), 'supervisore');
-  assert.equal(t({ email: 'FFerrara@TGIsport.com ' }), 'supervisore');
+  const t = (campi) => DO.tipoAccesso(Object.assign({ email: 'x@y.it', verificata: true, staff: null, adminIniziale: 'capo@tgisport.com', inElenco: false }, campi));
+  const staff = (ruolo, attivo = true) => ({ ruolo, attivo });
+  assert.equal(t({ staff: staff('admin') }), 'supervisore');
+  assert.equal(t({ staff: staff('ops') }), 'supervisore');
+  assert.equal(t({ staff: staff('ops'), inElenco: true }), 'supervisore');
+  assert.equal(t({ staff: staff('ops', false) }), 'nessuno');
+  assert.equal(t({ staff: staff('ops', false), inElenco: true }), 'sola');
+  ['marketing', 'commercial', 'viewer'].forEach((ruolo) => {
+    assert.equal(t({ staff: staff(ruolo) }), 'nessuno', ruolo);
+    assert.equal(t({ staff: staff(ruolo), inElenco: true }), 'sola', ruolo);
+  });
   assert.equal(t({ inElenco: true }), 'sola');
-  assert.equal(t({ email: 'ssolera@tgisport.com', inElenco: true }), 'supervisore');
-  assert.equal(t({ email: 'fferrara@tgisport.com', verificata: false }), 'nessuno');
-  assert.equal(t({ inElenco: true, verificata: false }), 'nessuno');
   assert.equal(t({}), 'nessuno');
 });
 
+test('admin iniziale: supervisore anche senza documento nello staff', () => {
+  const t = (campi) => DO.tipoAccesso(Object.assign({ email: 'capo@tgisport.com', verificata: true, staff: null, adminIniziale: 'capo@tgisport.com', inElenco: false }, campi));
+  assert.equal(t({}), 'supervisore');
+  assert.equal(t({ email: 'Capo@TGIsport.com ' }), 'supervisore');
+  assert.equal(t({ staff: { ruolo: 'viewer', attivo: false } }), 'supervisore');   // come nelle regole
+});
+
+test('indirizzo non confermato: non entra nessuno', () => {
+  const t = (campi) => DO.tipoAccesso(Object.assign({ email: 'x@y.it', verificata: false, staff: null, adminIniziale: 'capo@tgisport.com', inElenco: false }, campi));
+  assert.equal(t({ email: 'capo@tgisport.com' }), 'nessuno');
+  assert.equal(t({ staff: { ruolo: 'admin', attivo: true } }), 'nessuno');
+  assert.equal(t({ inElenco: true }), 'nessuno');
+});
+
+test('sotto la piattaforma solo dentro /availability/', () => {
+  ['/availability/', '/availability/index.html'].forEach((p) => assert.equal(DO.sottoPiattaforma(p), true, p));
+  ['/', '/TGISport_Disponibilita/admin.html', '/admin.html', '/x/availability/', '/availability-vecchia/', undefined].forEach((p) => assert.equal(DO.sottoPiattaforma(p), false, String(p)));
+});
+
+test('indirizzi: dalla piattaforma i link degli operatori portano sempre al loro sito', () => {
+  const SITO = 'https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/';
+  const prima = DO.CONFIG.SITO;
+  DO.CONFIG.SITO = SITO;
+  try {
+    ['https://tgi-availability.web.app/availability/', 'https://tgi-availability.web.app/availability/#riepilogo', 'https://tgi-availability.web.app/availability/index.html?versione=1#x'].forEach((href) =>
+      assert.deepEqual(DO.indirizzi(href), { operatori: SITO + 'index.html', admin: SITO + 'admin.html', dashboard: 'https://tgi-availability.web.app/availability/' }, href));
+    // altrove le pagine sono una accanto all'altra, come sempre
+    assert.deepEqual(DO.indirizzi(SITO + 'admin.html#aggiornamenti'), { operatori: SITO + 'index.html', admin: SITO + 'admin.html', dashboard: SITO + 'admin.html' });
+    assert.deepEqual(DO.indirizzi('http://localhost:8765/admin.html'), { operatori: 'http://localhost:8765/index.html', admin: 'http://localhost:8765/admin.html', dashboard: 'http://localhost:8765/admin.html' });
+  } finally { DO.CONFIG.SITO = prima; }
+});
+
 test('controlli dell\'elenco in sola visualizzazione', () => {
-  const c = (email, elenco = ['anna@x.it']) => DO.controllaVisualizzatore(email, elenco, SUP);
+  const c = (email, elenco = ['anna@x.it']) => DO.controllaVisualizzatore(email, elenco);
   assert.deepEqual(c(' Mario.Rossi@TGIsport.com '), { email: 'mario.rossi@tgisport.com' });
   assert.deepEqual(c('mario'), { errore: 'Scrivi un\'email valida.' });
   assert.deepEqual(c(''), { errore: 'Scrivi un\'email valida.' });
-  assert.deepEqual(c('SSolera@tgisport.com'), { errore: 'È già un supervisore.' });
   assert.deepEqual(c('Anna@X.it'), { errore: 'È già nell\'elenco.' });
   assert.equal(DO.normalizzaEmail(' A@B.IT '), 'a@b.it');
 });
@@ -158,7 +193,7 @@ test('numero di reperibilità valido', () => {
 });
 
 test('email con la barra non è valida', () => {
-  assert.deepEqual(DO.controllaVisualizzatore('mario/rossi@x.it', [], []), { errore: 'Scrivi un\'email valida.' });
+  assert.deepEqual(DO.controllaVisualizzatore('mario/rossi@x.it', []), { errore: 'Scrivi un\'email valida.' });
 });
 
 test('martedì della settimana col cambio d\'ora di marzo', () => {

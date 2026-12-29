@@ -35,7 +35,7 @@
     return on ? { s: 'A', n: 'On-site · ' + on.luogo, onsite: on } : (disp[id] && disp[id][d]) || { s: '', n: '' };
   };
   const etichettaGiorno = (d) => { const g = DO.giorno(d); return g.nome + ' ' + g.num + ' ' + g.mese; };
-  const linkSito = () => new URL('index.html', location.href).href;
+  const linkSito = () => DO.indirizzi().operatori;
 
   // ---------- schede ----------
   function mostra(nome) {
@@ -124,7 +124,7 @@
     // true quando eventi, richieste per evento e regole sono arrivati dal server (non dalla copia locale)
     get sincronizzato() { return sincronizzato; },
     apriMessaggi: (tipo, rif, operatoreId) => apriMessaggi(tipo, rif, operatoreId),
-    linkDashboard: () => new URL('admin.html', location.href).href,
+    linkDashboard: () => DO.indirizzi().dashboard,
     get vista() { return vista; },
     valore, impegni, etichettaGiorno, linkSito, mostra: (n) => mostra(n), esitoRichiesta: (r, email, whatsapp) => esitoRichiesta(r, email, whatsapp),
     // porta le schede (es. Convocazioni) alla settimana che contiene questo giorno
@@ -877,8 +877,9 @@
     e.preventDefault();
     const dati = {
       emailSupervisori: $('imp-email').value, emailAttive: $('imp-email-attive').checked,
-      // il link nelle email porta a questa pagina, direttamente agli aggiornamenti
-      urlAdmin: location.href.split('#')[0] + '#aggiornamenti',
+      // il link nelle email porta agli aggiornamenti della dashboard; è l'indirizzo sul sito degli operatori anche aprendola dalla
+      // piattaforma, perché lo script ne ricava il link della loro pagina
+      urlAdmin: DO.indirizzi().admin + '#aggiornamenti',
     };
     if (!$('imp-promemoria-giorni').disabled) {
       const giorni = DO.regole.numero($('imp-promemoria-giorni').value, { min: 1, max: 7, intero: true });
@@ -934,6 +935,7 @@
     document.body.classList.remove('entrato');
     $('btn-esci').hidden = true;
     $('accesso-demo').hidden = !DO.inDemo;
+    $('accesso-ricorda').closest('label').hidden = DO.sottoPiattaforma();
     let u = null;
     try {
       u = await DO.dati.utente();
@@ -943,7 +945,12 @@
       $('accesso-errore').hidden = false;
       return;
     }
-    if (!u) {
+    if (!u || u.negato) {
+      // sotto la piattaforma: è dentro con un'email che qui non ha accesso; può farsi abilitare o entrare con un'altra
+      if (u) {
+        $('accesso-errore').textContent = u.email + ' non ha accesso alla dashboard: chiedi a un admin della piattaforma, oppure entra con un\'altra email.';
+        $('accesso-errore').hidden = false;
+      }
       u = await DO.chiediAccesso(() => {
         const email = $('accesso-email').value, password = $('accesso-password').value;
         if (!primoAccesso) return DO.dati.accediSupervisore(email, password, $('accesso-ricorda').checked);
@@ -1004,15 +1011,15 @@
 
   $('btn-esci').addEventListener('click', async () => {
     if (ferma) ferma();
-    await DO.dati.esci();
+    const dove = await DO.dati.esci();
     DO.dimentica();
-    location.replace(location.pathname);
+    location.replace(dove || location.pathname);
   });
 
   DO.avviaPagina('admin', (messaggio) => {
     if (ferma) { ferma(); ferma = null; }
     if (DO.calendario) DO.calendario.chiudi();
-    DO.avviso(messaggio, 'errore');
+    if (messaggio) DO.avviso(messaggio, 'errore');
     entra();
   });
   DO.mostraDemo();

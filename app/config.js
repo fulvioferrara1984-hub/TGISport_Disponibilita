@@ -11,9 +11,11 @@ window.DO_CONFIG = {
     messagingSenderId: '761667025796',
     appId: '1:761667025796:web:c2e3c06389fec6a63f7bd1',
   },
-  // email dei supervisori: le stesse delle regole di Firestore, nel file unico UnionePiattaforme/firebase/firestore.rules
-  // (aggiungerne una va fatto in entrambi i posti)
-  SUPERVISORI: ['fferrara@tgisport.com', 'spedatella@tgisport.com', 'fgennaro@tgisport.com', 'ssolera@tgisport.com'],
+  // supervisori: gli admin e gli ops attivi della piattaforma TGI Sport (Settings → Users), come nelle regole di Firestore.
+  // L'admin iniziale entra anche senza essere in quell'elenco
+  ADMIN_INIZIALE: 'fferrara@tgisport.com',
+  // sito degli operatori: la dashboard si apre anche dalla piattaforma, i link nelle email portano sempre qui
+  SITO: 'https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/',
   // app web di Google Apps Script che spedisce le email (backend/Codice.gs)
   EMAIL_URL: 'https://script.google.com/macros/s/AKfycbxs_SZqLk8OiIkxqxgXOkK7MVrNMDEBHRTXeSszl-4UiwUYG2lsVupwlUcwP4fsPyM-/exec',
   // solo per le prove in locale con l'emulatore di Firebase

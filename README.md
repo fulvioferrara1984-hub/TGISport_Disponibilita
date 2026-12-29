@@ -3,7 +3,7 @@
 Disponibilità e convocazioni dei freelance TGI Sport: prende il posto del file Excel delle convocazioni (fogli Convocazioni, Riepilogo, Consultivo, Impostazioni, Assenze). La piattaforma è solo operativa: niente fatture.
 
 - **`index.html` – operatori**: ognuno entra con il proprio codice personale, indica giorno per giorno se è *Disponibile*, *Parziale* (con gli orari) o *Non disponibile* e preme **Invia ai supervisori**. In alto trova **Le tue convocazioni** e le conferma (o dice che non può) con un tasto; quelle confermate e i deployment on-site si aggiungono al calendario del telefono con **📅 Aggiungi al calendario** (Google Calendar o file .ics per iPhone, Outlook e altri; il calendario non si aggiorna da solo: se l'orario cambia, l'evento vecchio si elimina e si aggiunge di nuovo). Su ogni convocazione e deployment on-site c'è **💬 Scrivi ai supervisori** per fare una domanda o mandare un messaggio; le risposte compaiono lì (*Nuovo messaggio*) e arrivano per email. Non vede compensi né note interne.
-- **`admin.html` – supervisori**:
+- **`admin.html` – supervisori**, servita anche dalla piattaforma TGI Sport all'indirizzo `https://tgi-availability.web.app/availability/` (vedi [*Dashboard sotto la piattaforma*](#dashboard-sotto-la-piattaforma)):
   - **Convocazioni**: partite e turni Remote TL e Remote Support della settimana; per ogni evento si sceglie l'operatore da un menu che mostra chi è disponibile, parziale, non disponibile o già impegnato; avviso di **doppio turno**; stati *da assegnare → da inviare → in attesa → confermato / rifiutato*, più *da sostituire* e *annullato*; **Annulla evento** su una convocazione inviata, in attesa o confermata e non ancora iniziata manda all'operatore un'email di annullamento (la conferma lo dice e un avviso riporta l'esito), e **Ripristina evento** la riporta **da inviare**, da mandare di nuovo (dalla versione 51); **Invia convocazioni** le rende visibili agli operatori e manda le email.
   - **Disponibilità**: griglia settimanale del team in tempo reale (passando su una casella si leggono nota e impegni del giorno), pannello per ogni giorno, **Richiedi disponibilità** per un periodo.
   - **Aggiornamenti**: invii delle disponibilità, conferme e rifiuti delle convocazioni, messaggi degli operatori (con **Rispondi**), stato delle richieste.
@@ -47,8 +47,19 @@ Pagine su GitHub Pages ──► Firebase (Firestore + Authentication)   dati e 
 ```
 
 - **Firestore** contiene operatori, disponibilità, invii e richieste. Le **regole di sicurezza** (nel file unico della piattaforma TGI Sport, vedi [*Regole di Firestore*](#regole-di-firestore)) decidono chi vede cosa: un operatore legge e scrive solo i propri dati, i supervisori tutto.
-- **Authentication**: ogni supervisore ha il proprio account (email TGI Sport + password, indirizzo confermato via email); ogni codice operatore è un account a sé (nella console si vedono solo impronte, non i codici).
+- **Authentication**: i supervisori sono gli **admin e gli ops attivi della piattaforma** (*Settings → Users*) ed entrano con lo stesso account (email TGI Sport + password, indirizzo confermato via email); ogni codice operatore è un account a sé (nella console si vedono solo impronte, non i codici).
 - **Apps Script** (lo script unico `UnionePiattaforme/backend/Codice.gs`, vedi [*Script delle email*](#script-delle-email)) spedisce le email ai supervisori e agli operatori. Nessuno lo aspetta: la pagina risponde subito e l'email parte dopo. Ogni mattina manda anche i **promemoria**: per farlo legge Firestore da solo, in sola lettura, con l'account Google che possiede lo script (Editor del progetto Firebase).
+
+### Dashboard sotto la piattaforma
+
+Dalla versione 56 la dashboard si apre dalla piattaforma (*Tools → Operator availability*) già dentro. Stesso codice, due indirizzi:
+
+- **`https://tgi-availability.web.app/availability/`**: a ogni pubblicazione la piattaforma copia da `main` di questo repository `admin.html`, `app/` e `Logo/`. La pagina usa l'accesso della piattaforma (app Firebase predefinita dello stesso indirizzo) e ne tiene una copia solo in memoria (`updateCurrentUser`); *Esci* chiude l'accesso di tutte e due e passa da `/sign-out`, che cancella anche la copia dei dati della piattaforma e riporta qui. *Ricorda su questo computer* lì non c'è: l'accesso resta finché non si esce, come nella piattaforma. La copia dei dati sul computer è di una persona sola: se entra qualcun altro, o si esce, si cancella.
+- **GitHub Pages**: come prima, con il suo accesso.
+
+Lì vale anche la CSP della piattaforma (`firebase/firebase.json`, voce `/availability/**`): niente codice scritto dentro `admin.html`, e uno script o un servizio di un altro sito va aggiunto prima a quell'elenco.
+
+La pagina degli operatori resta solo su GitHub Pages, e lì portano sempre i link delle email e dei messaggi (`SITO` in `app/config.js`, funzione `DO.indirizzi`). **Per questo, dopo un push qui, la dashboard sotto la piattaforma si aggiorna solo ripubblicando la piattaforma**: `gh workflow run pubblica.yml --repo fulvioferrara1984-hub/TGISport_Piattaforma`, oppure al suo prossimo push. Spec: `UnionePiattaforme/docs/superpowers/specs/2026-12-29-ingresso-unico-disponibilita-design.md`.
 
 Nel repository pubblico non ci sono dati né password. La configurazione in `app/config.js` non è segreta: la protezione sta nelle regole.
 
@@ -56,7 +67,7 @@ Nel repository pubblico non ci sono dati né password. La configurazione in `app
 
 Le regole di sicurezza del progetto `tgi-availability` sono **una sola**, condivisa con la piattaforma TGI Sport che usa lo stesso Firebase, e stanno nel suo repository: `~/Documents/Claude/Code/UnionePiattaforme/firebase/firestore.rules` (repository privato `TGISport_Piattaforma`, stesso percorso). Contengono anche tutte le regole di Disponibilità Ops, con le prove di non regressione in `test/regole/disponibilita.test.ts`.
 
-- Una regola nuova o cambiata di Disponibilità Ops, o un supervisore in più, **si scrive in quel file** con la sua prova e **si pubblica da lì**: Firebase → Firestore Database → Regole → incolla quel file → **Pubblica**, oppure, dalla cartella della piattaforma, `npx firebase-tools deploy --only firestore:rules --config firebase/firebase.json --project tgi-availability`.
+- Una regola nuova o cambiata di Disponibilità Ops **si scrive in quel file** con la sua prova e **si pubblica da lì**: Firebase → Firestore Database → Regole → incolla quel file → **Pubblica**, oppure, dalla cartella della piattaforma, `npx firebase-tools deploy --only firestore:rules --config firebase/firebase.json --project tgi-availability`.
 - [`firebase/firestore.rules`](firebase/firestore.rules) di questo repository contiene solo un rimando: **non va incollato** (non si compila). Il 2026-10-26 le regole di questo repository, pubblicate al posto di quelle uniche, hanno tolto i permessi a tutta la piattaforma per alcune ore.
 - Gli emulatori in locale ([`firebase/firebase.json`](firebase/firebase.json)) leggono il file unico attraverso il collegamento `firebase/regole-uniche.rules`, che punta alla cartella `UnionePiattaforme` accanto a questa. Il collegamento non è nel repository (GitHub Pages non saprebbe dove portarlo): su un computer nuovo si crea una volta con `ln -s ../../UnionePiattaforme/firebase/firestore.rules firebase/regole-uniche.rules`.
 
@@ -82,7 +93,7 @@ Con `FIREBASE: null` in `app/config.js` il sito funziona con dati di prova salva
 
 1. Vai su [console.firebase.google.com](https://console.firebase.google.com) → **Crea un progetto** (es. *tgi-disponibilita*). Google Analytics non serve.
 2. **Build → Firestore Database → Crea database** → località **europe-west8 (Milano)** → *modalità di produzione*.
-3. **Firestore → Regole**: sostituisci tutto il testo con il file unico delle regole (vedi [*Regole di Firestore*](#regole-di-firestore)) e **Pubblica**. Le email dei supervisori sono già dentro.
+3. **Firestore → Regole**: sostituisci tutto il testo con il file unico delle regole (vedi [*Regole di Firestore*](#regole-di-firestore)) e **Pubblica**. L'email dell'admin iniziale è già dentro; gli altri supervisori si aggiungono dalla piattaforma, *Settings → Users*.
 4. **Build → Authentication → Inizia → Email/password** → abilita (solo la prima opzione) → Salva.
 5. **Authentication → Impostazioni → Domini autorizzati**: aggiungi `fulvioferrara1984-hub.github.io`.
 6. **Impostazioni progetto (⚙️) → Le tue app → `</>` (Web)**: registra l'app (*Disponibilità*, senza Hosting) e copia l'oggetto `firebaseConfig`.
@@ -96,7 +107,8 @@ In [`app/config.js`](app/config.js):
 ```js
 window.DO_CONFIG = {
   FIREBASE: { apiKey: '…', authDomain: '…', projectId: '…', storageBucket: '…', messagingSenderId: '…', appId: '…' },
-  SUPERVISORI: ['fferrara@tgisport.com', 'spedatella@tgisport.com', 'fgennaro@tgisport.com', 'ssolera@tgisport.com'],
+  ADMIN_INIZIALE: 'fferrara@tgisport.com',
+  SITO: 'https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/',
   EMAIL_URL: 'https://script.google.com/macros/s/…/exec',
   EMULATORI: false,
 };
@@ -234,6 +246,10 @@ Ordine **siti → regole → ponte**, lo script delle email non cambia. Prima di
 1. **Sito** (versione 39), poi ricarica la dashboard su ogni computer dei supervisori. Alla prima apertura di **Convocazioni** il giro crea, collega e allinea le partite dei prossimi 35 giorni; le partite già inviate non tornano da inviare se non cambia ciò che vede l'operatore.
 2. **Prova**: un evento REMOTE confermato della piattaforma compare come partita da assegnare; un'altra con le stesse squadre si collega da sola; un dubbio resta nel riquadro **Partite remote dalla piattaforma**.
 
+### Ingresso unico con la piattaforma
+
+Ordine **Disponibilità Ops (versione 56) → sito della piattaforma → regole**, lo script delle email non cambia. Dalla versione 56 chi è supervisore lo dice il ruolo nella piattaforma, sia nella pagina sia nelle regole. Le notifiche del browser e il nome mostrato agli operatori sono legati all'indirizzo: all'indirizzo nuovo ogni supervisore li reimposta una volta per computer.
+
 ### Outlook come app di posta
 
 Il tasto **Invia mail** (codice personale di un operatore) apre una nuova email nell'app di posta predefinita del computer, già compilata. Perché sia Outlook:
@@ -249,11 +265,11 @@ Prova: aprendo `mailto:prova@esempio.it` dal browser deve aprirsi una nuova emai
 Repository → **Settings → Pages** → *Deploy from a branch* → `main` / `(root)`.
 
 - operatori: `https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/`
-- supervisori: `https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/admin.html`
+- supervisori: `https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/admin.html`, oppure dalla piattaforma `https://tgi-availability.web.app/availability/`
 
 ### 5. Primo accesso dei supervisori
 
-1. Ogni supervisore apre `admin.html` → **Primo accesso? Crea la tua password** → email TGI Sport e password scelta. Arriva un'email di Firebase con il link per confermare l'indirizzo (guardare anche nello spam); dopo il clic si entra con email e password.
+1. Un admin della piattaforma aggiunge il supervisore in *Settings → Users* con ruolo Ops o Admin. Chi non ha ancora un account apre la dashboard → **Primo accesso? Crea la tua password** → email TGI Sport e password scelta. Arriva un'email di Firebase con il link per confermare l'indirizzo (guardare anche nello spam); dopo il clic si entra con email e password.
 2. **Impostazioni**: email dei supervisori che ricevono la notifica a ogni invio (possono essere anche solo alcuni).
 3. **Operatori → + Nuovo operatore**: compare il **codice personale** con il **link d'invito** (*Copia messaggio d'invito* per WhatsApp). Il codice si vede una volta sola; se l'operatore lo perde, *Nuovo codice* (il vecchio smette subito di funzionare).
 
@@ -291,7 +307,7 @@ Ripetere l'importazione aggiorna gli stessi eventi senza duplicarli. Gli operato
 - **Colleghi in sola visualizzazione**: **Impostazioni → Accessi in sola visualizzazione** → email → **Aggiungi**, poi **Invia mail** (apre Outlook con il link e le istruzioni). Il collega entra dalla dashboard con *Crea account* e quella email, conferma l'indirizzo e poi entra con la sua password: vede solo Convocazioni, Riepilogo (con gli importi e l'Excel) e Operatori, senza tasti di modifica. **Togli** gli toglie l'accesso subito; se ha la pagina aperta, esce appena la pagina riceve un aggiornamento dei dati (al più tardi quando la ricarica).
 - **Messaggi**: l'operatore tocca **💬 Scrivi ai supervisori** su una convocazione (anche prima di confermare) o su un deployment on-site e scrive (massimo 500 caratteri); un messaggio non conferma e non rinuncia. I supervisori lo trovano in **Aggiornamenti** (*Rispondi*), per email e con 💬 sull'evento in Convocazioni, nel calendario e sugli on-site, finché qualcuno risponde o lo segna come letto. Si risponde anche dalla finestra dell'evento (*Messaggi con …*) e dalla scheda on-site (💬 accanto a ogni persona); il supervisore può scrivere per primo dopo l'invio della convocazione. Al primo messaggio la dashboard chiede il nome del supervisore (lo vedono gli operatori) e lo ricorda sul computer. Su convocazioni e deployment annullati la conversazione si legge soltanto; chi è in sola visualizzazione legge le conversazioni ma non scrive.
 - **Password dimenticata**: nella schermata di accesso, scrivere l'email e premere *Password dimenticata?*: arriva un'email per sceglierne una nuova.
-- **Aggiungere o togliere un supervisore**: modificare l'elenco delle email sia nel file unico delle regole (vedi [*Regole di Firestore*](#regole-di-firestore); poi si ripubblica da lì) sia in `SUPERVISORI` di `app/config.js`. Per togliere l'accesso basta toglierlo dalle regole; l'account si può eliminare da Authentication → Utenti.
+- **Aggiungere o togliere un supervisore**: dalla piattaforma, *Settings → Users*: ruolo Admin o Ops, attivo. Togliendo il ruolo o disattivando la persona l'accesso si chiude subito, anche con la dashboard aperta. Le email ai supervisori si scelgono a parte, in **Impostazioni**.
 
 ## Sicurezza
 
@@ -299,7 +315,7 @@ Ripetere l'importazione aggiorna gli stessi eventi senza duplicarli. Gli operato
 - Un supervisore entra solo dopo aver confermato il proprio indirizzo: chi si registrasse con la sua email non riceverebbe il link.
 - Firebase blocca da solo i tentativi di accesso ripetuti.
 - I colleghi in sola visualizzazione leggono solo i dati delle tre schede (non gli Aggiornamenti né le richieste per periodo) e non possono scrivere nulla: lo controllano le regole di Firestore, non solo la pagina.
-- Uscendo (*Esci*) si cancella anche la copia dei dati salvata sul dispositivo.
+- Uscendo (*Esci*) si cancella anche la copia dei dati salvata sul dispositivo; sotto la piattaforma si esce da tutte e due, da qualunque parte si esca.
 - Le email partono dall'account Google che ha pubblicato lo script (limite di Google: 100 al giorno con Gmail, 1500 con Google Workspace); le notifiche ai supervisori sono al massimo una al minuto per operatore.
 - Il compenso on-site sta in un archivio che leggono solo i supervisori (`onsiteRiservato`): agli operatori non arriva mai, nemmeno nelle email.
 - Per i promemoria lo script legge Firestore con il proprio account, fuori dalle regole di sicurezza, nel giro del mattino. Con lo stesso account aggiorna il passo degli operatori sulla piattaforma (mai le raccolte di Disponibilità), dopo aver verificato chi lo chiede; le altre richieste che arrivano dalle pagine continuano a usare l'accesso di chi le manda.

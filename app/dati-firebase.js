@@ -15,7 +15,13 @@
   let F = null, app = null, auth = null, db = null, cachePersistente = false;
   let operatoreCorrente = null, secondaria = null;
   let accessoSola = false;   // dashboard di un collega in sola visualizzazione
+  // Dashboard aperta dalla piattaforma: l'accesso che conta è il suo (app Firebase predefinita, stesso indirizzo) e `auth` ne tiene
+  // una copia, solo in memoria. Altrove `piattaforma` è null e la dashboard ha il suo accesso.
+  let piattaforma = null, rifiutato = '', ricaricata = false;
+  const ingresso = () => piattaforma || auth;   // dove si entra e si cambia la password
+  const COPIA_DI = 'do-copia-di';               // uid di chi ha la copia dei dati su questo computer (la cancella anche /sign-out)
   const NO_ACCESSO = 'Questa email non ha accesso alla dashboard: chiedi a un supervisore.';
+  const SCADUTA = 'Sessione scaduta: accedi di nuovo.';
 
   function configura(r, scaduta) {
     ruolo = r;
@@ -27,23 +33,59 @@
     if (db) return;
     const [a, au, fs] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map((f) => import(SDK + f)));
     F = Object.assign({}, a, au, fs);
-    const cfg = DO.CONFIG;
+    const cfg = DO.CONFIG, resta = [F.indexedDBLocalPersistence, F.browserLocalPersistence, F.browserSessionPersistence];
+    const sotto = ruolo === 'admin' && DO.sottoPiattaforma();
     // nome diverso per le due pagine: un supervisore può provare il link di un operatore senza uscire dalla dashboard
     app = F.initializeApp(cfg.FIREBASE, ruolo === 'admin' ? 'supervisori' : 'operatori');
     // come getAuth ma senza i componenti per l'accesso con Google (popup/redirect), che qui non si usa:
     // sui telefoni getAuth li scarica (apis.google.com e una pagina nascosta) prima di dire se si è già dentro
-    auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence, F.browserSessionPersistence] });
-    auth.languageCode = 'it';   // le email di Firebase (conferma indirizzo, nuova password) in italiano
-    // la dashboard tiene una copia dei dati sul computer (solo con "Ricorda"): si apre subito, poi si aggiorna
-    cachePersistente = ruolo === 'admin' && DO.ricordato();
-    db = cachePersistente
+    auth = F.initializeAuth(app, { persistence: sotto ? F.inMemoryPersistence : resta });
+    if (sotto) piattaforma = F.initializeAuth(F.initializeApp(cfg.FIREBASE), { persistence: resta });
+    [auth, piattaforma].filter(Boolean).forEach((a) => {
+      a.languageCode = 'it';   // le email di Firebase (conferma indirizzo, nuova password) in italiano
+      if (cfg.EMULATORI) F.connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true });
+    });
+    await ingresso().authStateReady();
+    const uid = (piattaforma && piattaforma.currentUser && piattaforma.currentUser.uid) || null;
+    // la dashboard tiene una copia dei dati sul computer (su GitHub Pages solo con "Ricorda"): si apre subito, poi si aggiorna
+    cachePersistente = piattaforma ? !!uid : ruolo === 'admin' && DO.ricordato();
+    let archivio = apriArchivio(cachePersistente);
+    // la copia lasciata da un'altra persona, o da chi è uscito, si cancella prima di leggere qualunque cosa
+    if (piattaforma && DO.leggi(COPIA_DI) !== uid) {
+      try {
+        await F.clearIndexedDbPersistence(archivio);
+        DO.scrivi(COPIA_DI, null);
+      } catch (e) {
+        // non si riesce (un'altra scheda la usa): questa volta si lavora senza copia, alla prossima apertura si riprova
+        if (cachePersistente) {
+          cachePersistente = false;
+          await F.terminate(archivio).catch(() => {});
+          archivio = apriArchivio(false);
+        }
+      }
+    }
+    if (piattaforma && cachePersistente) DO.scrivi(COPIA_DI, uid, true);
+    db = archivio;
+    // uscita dalla piattaforma, o un'altra persona, in un'altra scheda: si riparte da capo, senza i dati di prima
+    if (piattaforma) F.onAuthStateChanged(piattaforma, (u) => {
+      const qui = auth.currentUser;
+      if (ricaricata || !qui || (u && u.uid === qui.uid)) return;
+      ricaricata = true;
+      location.reload();
+    });
+  }
+
+  function apriArchivio(conCopia) {
+    const archivio = conCopia
       ? F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })
       : F.getFirestore(app);
-    if (cfg.EMULATORI) {
-      F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-      F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    }
-    await auth.authStateReady();
+    if (DO.CONFIG.EMULATORI) F.connectFirestoreEmulator(archivio, '127.0.0.1', 8080);
+    return archivio;
+  }
+
+  // l'utente della piattaforma, copiato nell'app della dashboard (nessuno → la dashboard resta senza utente)
+  async function copiaAccesso() {
+    if (piattaforma) await F.updateCurrentUser(auth, piattaforma.currentUser);
   }
 
   function traduci(e, predefinito) {
@@ -59,12 +101,32 @@
   // Codice cambiato, operatore disattivato, password supervisori cambiata: si torna all'accesso.
   async function negato(e, messaggio, avvisa = true) {
     if (!e || e.code !== 'permission-denied') throw traduci(e);
+    if (piattaforma && messaggio === NO_ACCESSO) {
+      // Firebase ha già chiuso la copia dell'accesso: non è un permesso tolto, è un accesso che non si rinnova più
+      if (!auth.currentUser) return copiaScaduta();
+      // sotto la piattaforma si rientra da soli: chi è appena stato rifiutato no, o si andrebbe avanti all'infinito
+      rifiutato = auth.currentUser.uid;
+    }
     await F.signOut(auth).catch(() => {});
     operatoreCorrente = null;
     // collega tolto dall'elenco: via anche la copia dei dati sul dispositivo (compensi compresi), come con «Esci»
     if (messaggio === NO_ACCESSO) await cancellaCopiaLocale();
     if (avvisa && alloScadere) alloScadere(messaggio);
     throw new Error(messaggio);
+  }
+
+  // L'accesso della piattaforma vale ancora? Se è stato revocato (password cambiata altrove, account disattivato) Firebase lo chiude qui
+  const ancoraValido = async () => !!piattaforma.currentUser && piattaforma.currentUser.getIdToken(true).then(() => true, () => false);
+
+  // Se vale ancora si rientra senza dire niente; se no si torna al modulo, senza la copia dei dati
+  async function copiaScaduta() {
+    const uid = piattaforma.currentUser ? piattaforma.currentUser.uid : '', vale = await ancoraValido();
+    if (!vale) {
+      rifiutato = uid;
+      await cancellaCopiaLocale();
+    }
+    if (alloScadere) alloScadere(vale ? '' : SCADUTA);
+    throw new Error(SCADUTA);
   }
 
   // ---------- codici operatore ----------
@@ -111,13 +173,19 @@
   // ---------- sessione ----------
   async function utente() {
     await avvia();
+    await copiaAccesso();
     const u = auth.currentUser;
     if (!u) return null;
     if (ruolo === 'admin') {
-      const accesso = await accessoDashboard(u);
+      const accesso = u.uid === rifiutato ? null : await accessoDashboard(u);
       if (accesso) return accesso;
+      const chiusa = !auth.currentUser;   // da Firebase, durante la lettura del ruolo: l'accesso non si rinnova più
       await F.signOut(auth);
-      return null;
+      if (!piattaforma) return null;
+      // resta dentro la piattaforma, ma senza copia dei dati della dashboard
+      await cancellaCopiaLocale();
+      if (chiusa && !(await ancoraValido())) return null;
+      return u.emailVerified ? { negato: true, email: normalizzaEmail(u.email) } : null;
     }
     if (!u.email || !u.email.endsWith('@' + DOMINIO_OPERATORI)) { await F.signOut(auth); return null; }
     try {
@@ -166,29 +234,35 @@
 
   // ---------- supervisori: ognuno con il proprio account ----------
   const normalizzaEmail = (e) => String(e || '').trim().toLowerCase();
-  const eSupervisore = (e) => (DO.CONFIG.SUPERVISORI || []).map(normalizzaEmail).includes(normalizzaEmail(e));
   // un messaggio che non è un errore (es. "controlla la posta"): la scheda di accesso lo mostra in blu
   const informa = (testo) => Object.assign(new Error(testo), { info: true });
 
-  // l'accesso si decide dopo l'ingresso (supervisori nel codice, colleghi nell'elenco): qui solo il formato
+  // l'accesso si decide dopo l'ingresso (ruolo nella piattaforma, colleghi nell'elenco): qui solo il formato
   function controllaEmail(email) {
     const e = normalizzaEmail(email);
     if (!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(e)) throw new Error('Scrivi un\'email valida.');
     return e;
   }
 
-  // Supervisore, collega in sola visualizzazione (visualizzatori/{email}) o nessun accesso
+  // documento che dice chi può entrare: null se non c'è o se la lettura è negata; senza rete l'errore resta un errore
+  async function permesso(raccolta, email) {
+    try {
+      const d = await F.getDoc(F.doc(db, raccolta, email));
+      return d.exists() ? d.data() : null;
+    } catch (e) {
+      if (e.code !== 'permission-denied') throw traduci(e);
+      return null;
+    }
+  }
+
+  // Supervisore (staff/{email} della piattaforma), collega in sola visualizzazione (visualizzatori/{email}) o nessun accesso
   async function accessoDashboard(u) {
     const email = normalizzaEmail(u.email);
-    let inElenco = false;
-    if (u.emailVerified && !eSupervisore(email)) {
-      try {
-        inElenco = (await F.getDoc(F.doc(db, 'visualizzatori', email))).exists();
-      } catch (e) {
-        if (e.code !== 'permission-denied') throw traduci(e);
-      }
-    }
-    const tipo = DO.tipoAccesso({ email, verificata: u.emailVerified, supervisori: DO.CONFIG.SUPERVISORI, inElenco });
+    const chi = { email, verificata: u.emailVerified, adminIniziale: DO.CONFIG.ADMIN_INIZIALE, staff: null, inElenco: false };
+    const daCercare = () => u.emailVerified && DO.tipoAccesso(chi) !== 'supervisore';   // si legge solo ciò che serve a decidere
+    if (daCercare()) chi.staff = await permesso('staff', email);
+    if (daCercare()) chi.inElenco = !!(await permesso('visualizzatori', email));
+    const tipo = DO.tipoAccesso(chi);
     accessoSola = tipo === 'sola';
     return tipo === 'supervisore' ? { admin: true, email } : tipo === 'sola' ? { admin: true, sola: true, email } : null;
   }
@@ -198,21 +272,25 @@
   async function accediSupervisore(email, password, ricorda) {
     await avvia();
     email = controllaEmail(email);
-    await F.setPersistence(auth, ricorda ? F.browserLocalPersistence : F.browserSessionPersistence);
+    const porta = ingresso();
+    // sotto la piattaforma l'accesso resta dove lo tiene lei: in un'altra memoria del browser le due uscite si separerebbero
+    if (!piattaforma) await F.setPersistence(porta, ricorda ? F.browserLocalPersistence : F.browserSessionPersistence);
     try {
-      await F.signInWithEmailAndPassword(auth, email, password);
+      await F.signInWithEmailAndPassword(porta, email, password);
     } catch (e) {
       throw traduci(e, 'Email o password errata.');
     }
-    if (!auth.currentUser.emailVerified) {
-      try { await F.sendEmailVerification(auth.currentUser); } catch (e) { /* già inviata da poco */ }
-      await F.signOut(auth);
+    if (!porta.currentUser.emailVerified) {
+      try { await F.sendEmailVerification(porta.currentUser); } catch (e) { /* già inviata da poco */ }
+      await F.signOut(porta);
       throw informa('Prima di entrare conferma il tuo indirizzo: ti abbiamo mandato un\'email con il link (guarda anche nello spam), poi entra di nuovo.');
     }
-    await auth.currentUser.getIdToken(true);
+    await porta.currentUser.getIdToken(true);
+    await copiaAccesso();
+    rifiutato = '';
     const accesso = await accessoDashboard(auth.currentUser);
-    if (!accesso) { await F.signOut(auth); throw new Error(NO_ACCESSO); }
-    DO.ricorda(ricorda);
+    if (!accesso) { await F.signOut(auth); throw new Error(NO_ACCESSO); }   // della piattaforma non si esce
+    if (!piattaforma) DO.ricorda(ricorda);
     return accesso;
   }
 
@@ -220,29 +298,35 @@
     await avvia();
     email = controllaEmail(email);
     if (String(password).length < 8) throw new Error('La password deve avere almeno 8 caratteri.');
+    const porta = ingresso();
     try {
-      await F.createUserWithEmailAndPassword(auth, email, password);
+      await F.createUserWithEmailAndPassword(porta, email, password);
     } catch (e) {
       if (e.code === 'auth/email-already-in-use') throw new Error('Hai già un account: entra con la tua password, oppure usa "Password dimenticata?".');
       throw traduci(e);
     }
-    try { await F.sendEmailVerification(auth.currentUser); } finally { await F.signOut(auth); }
+    try { await F.sendEmailVerification(porta.currentUser); } finally { await F.signOut(porta); }
     throw informa('Account creato. Ti abbiamo mandato un\'email: clicca il link per confermare l\'indirizzo, poi entra con la tua password.');
   }
 
   async function recuperaPassword(email) {
     await avvia();
     email = controllaEmail(email);
-    try { await F.sendPasswordResetEmail(auth, email); } catch (e) { throw traduci(e); }
+    try { await F.sendPasswordResetEmail(ingresso(), email); } catch (e) { throw traduci(e); }
     throw informa('Se l\'account esiste, ti abbiamo mandato un\'email per scegliere una nuova password.');
   }
 
+  // Risponde con l'indirizzo dove andare: sotto la piattaforma è la sua pagina di uscita, che cancella anche la copia dei suoi dati e riporta qui.
+  // L'accesso si chiude già adesso: se la rete cade prima di quella pagina, non resta sul computer
   async function esci() {
     await avvia();
     accessoSola = false;
     await F.signOut(auth).catch(() => {});
     // la copia dei dati sul computer se ne va con l'uscita
     await cancellaCopiaLocale();
+    if (!piattaforma) return '';
+    await F.signOut(piattaforma).catch(() => {});
+    return '/sign-out?from=availability';
   }
 
   // Copia di Firestore salvata sul dispositivo: si chiude, si cancella e si riparte senza copia
@@ -251,10 +335,10 @@
     DO.dimentica();
     if (!cachePersistente) return;
     await F.terminate(db).catch(() => {});
-    await F.clearIndexedDbPersistence(db).catch(() => {});
+    // se non si riesce, COPIA_DI resta: alla prossima apertura di un'altra persona si riprova
+    await F.clearIndexedDbPersistence(db).then(() => { if (piattaforma) DO.scrivi(COPIA_DI, null); }, () => {});
     cachePersistente = false;
-    db = F.getFirestore(app);
-    if (DO.CONFIG.EMULATORI) F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    db = apriArchivio(false);
   }
 
   // Le email partono dallo script Google, che verifica chi le chiede con il gettone di Firebase.
@@ -343,7 +427,7 @@
     const errore = (e) => {
       if (fermo) return;
       // tutte le letture negate insieme (accesso tolto, sessione scaduta): si esce una volta sola
-      if (e.code === 'permission-denied') { fermo = true; negato(e, accessoSola ? NO_ACCESSO : 'Sessione scaduta: accedi di nuovo.').catch(() => {}); }
+      if (e.code === 'permission-denied') { fermo = true; negato(e, accessoSola || piattaforma ? NO_ACCESSO : SCADUTA).catch(() => {}); }
       else DO.avviso('Aggiornamento in tempo reale interrotto: ' + traduci(e).message, 'errore');
     };
     // Eventi e regole sono arrivati dopo: se le regole di Firestore non sono ancora aggiornate
@@ -438,7 +522,7 @@
   }
 
   async function scrivi(lavoro) {
-    try { return await lavoro(); } catch (e) { return negato(e, 'Sessione scaduta: accedi di nuovo.'); }
+    try { return await lavoro(); } catch (e) { return negato(e, SCADUTA); }
   }
 
   function segnaLetti(ids) {
@@ -921,7 +1005,7 @@
       await F.runTransaction(db, lavoro);
     } catch (e) {
       if (!e || !e.code) throw e;   // errori di controllo (posti, annullato…): così come sono
-      return negato(e, 'Sessione scaduta: accedi di nuovo.');
+      return negato(e, SCADUTA);
     }
     // degli altri campi il passo non tiene conto (i giorni di un deployment non si modificano)
     if (nuovi.posti) passiSupervisore.aggiungi(d.progettoId);
@@ -1027,7 +1111,7 @@
     } catch (e) {
       // regole non ancora pubblicate (le impostazioni si leggono ancora) oppure sessione davvero scaduta
       if (e && e.code === 'permission-denied' && await F.getDoc(F.doc(db, 'impostazioni', 'regole')).then(() => true, () => false)) throw new Error(SENZA_REGOLE_EVENTO);
-      return negato(e, 'Sessione scaduta: accedi di nuovo.');
+      return negato(e, SCADUTA);
     }
     const { senzaEmail, conEmail } = contattiEmail(extra);
     const inviate = conEmail.length
@@ -1113,12 +1197,12 @@
     try { return await lavoro(); } catch (e) {
       // regole non ancora pubblicate (le impostazioni si leggono ancora) oppure sessione davvero scaduta
       if (e && e.code === 'permission-denied' && await F.getDoc(F.doc(db, 'impostazioni', 'regole')).then(() => true, () => false)) throw new Error(SENZA_REGOLE_EVENTO);
-      return negato(e, 'Sessione scaduta: accedi di nuovo.');
+      return negato(e, SCADUTA);
     }
   }
 
   async function aggiungiVisualizzatore(email) {
-    const r = DO.controllaVisualizzatore(email, [], DO.CONFIG.SUPERVISORI);
+    const r = DO.controllaVisualizzatore(email, []);
     if (r.errore) throw new Error(r.errore);
     const rif = F.doc(db, 'visualizzatori', r.email);
     await scriviElenco(async () => {
@@ -1136,16 +1220,18 @@
 
   async function cambiaPassword(attuale, nuova) {
     if (String(nuova).length < 8) throw new Error('La nuova password deve avere almeno 8 caratteri.');
+    const u = ingresso().currentUser;
     try {
-      await F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, attuale));
+      await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, attuale));
     } catch (e) {
       throw traduci(e, 'La password attuale non è corretta.');
     }
     try {
-      await F.updatePassword(auth.currentUser, nuova);
+      await F.updatePassword(u, nuova);
     } catch (e) {
       throw traduci(e);
     }
+    await copiaAccesso();   // la password nuova annulla gli accessi di prima, copia compresa
   }
 
   // ---------- messaggi tra operatori e supervisori ----------

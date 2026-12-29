@@ -3,9 +3,9 @@
 const COSTANTI = ['browserLocalPersistence', 'browserSessionPersistence', 'indexedDBLocalPersistence', 'inMemoryPersistence'];
 const FUNZIONI = ['addDoc', 'arrayRemove', 'arrayUnion', 'clearIndexedDbPersistence', 'collection', 'connectAuthEmulator', 'connectFirestoreEmulator',
   'createUserWithEmailAndPassword', 'deleteDoc', 'doc', 'getDoc', 'getDocs', 'getFirestore', 'initializeApp', 'initializeAuth', 'initializeFirestore',
-  'limit', 'onSnapshot', 'orderBy', 'persistentLocalCache', 'persistentMultipleTabManager', 'query', 'reauthenticateWithCredential', 'runTransaction',
+  'limit', 'onAuthStateChanged', 'onSnapshot', 'orderBy', 'persistentLocalCache', 'persistentMultipleTabManager', 'query', 'reauthenticateWithCredential', 'runTransaction',
   'sendEmailVerification', 'sendPasswordResetEmail', 'serverTimestamp', 'setDoc', 'setPersistence', 'signInWithEmailAndPassword', 'signOut', 'terminate',
-  'updateDoc', 'updatePassword', 'where', 'writeBatch'];
+  'updateCurrentUser', 'updateDoc', 'updatePassword', 'where', 'writeBatch'];
 const SORGENTE = COSTANTI.map((n) => 'export const ' + n + ' = ' + JSON.stringify(n) + ';')
   .concat(FUNZIONI.map((n) => 'export const ' + n + ' = (...a) => globalThis.__firebaseFinto.' + n + '(...a);'))
   .concat(['export class FieldPath { constructor(...parti) { this.parti = parti; } }',

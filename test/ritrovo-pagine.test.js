@@ -44,15 +44,35 @@ test('elenco sul telefono: il ritrovo con il giorno va a capo nella colonna stre
   assert.match(telefono, /\.ev-ora small\.ritrovo-giorno\s*\{[^}]*white-space:\s*normal/);
 });
 
-test('versione 55 su tutte e due le pagine', () => {
+test('versione 56 su tutte e due le pagine', () => {
   for (const f of ['index.html', 'admin.html']) {
-    assert.doesNotMatch(leggi(f), /\?v=54/);
-    assert.match(leggi(f), /\?v=55/);
+    assert.doesNotMatch(leggi(f), /\?v=55/);
+    assert.match(leggi(f), /\?v=56/);
   }
   // il modulo degli annullamenti serve solo alla dashboard, prima dei moduli che lo usano
   const admin = leggi('admin.html');
-  assert.match(admin, /app\/annullamenti\.js\?v=55/);
+  assert.match(admin, /app\/annullamenti\.js\?v=56/);
   assert.ok(admin.indexOf('app/annullamenti.js') < admin.indexOf('app/convocazioni.js'));
+});
+
+// i link nelle email e nei messaggi non dipendono dall'indirizzo da cui si apre la dashboard
+test('dashboard: indirizzi presi da DO.indirizzi, mai ricavati dalla pagina', () => {
+  const js = leggi('app/admin.js');
+  assert.match(js, /const linkSito = \(\) => DO\.indirizzi\(\)\.operatori;/);
+  assert.match(js, /linkDashboard: \(\) => DO\.indirizzi\(\)\.dashboard,/);
+  assert.match(js, /urlAdmin: DO\.indirizzi\(\)\.admin \+ '#aggiornamenti',/);
+  assert.doesNotMatch(js, /new URL\('(index|admin)\.html'/);
+});
+
+// sotto la piattaforma la CSP blocca il codice scritto nella pagina e gli script di altri siti che non conosce (firebase/firebase.json, là)
+test('dashboard: niente codice scritto nella pagina, script solo dai siti ammessi', () => {
+  const html = leggi('admin.html');
+  assert.doesNotMatch(html, /\son[a-z]+\s*=\s*["']/i);
+  assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/i);
+  const app = fs.readdirSync(path.join(__dirname, '..', 'app')).filter((f) => f.endsWith('.js'));
+  const esterni = app.flatMap((f) => leggi('app/' + f).match(/https:\/\/[^'"\s]+(?:\.js|\/firebasejs\/[^'"\s]*)(?=['"])/g) || []);
+  assert.ok(esterni.length >= 2);
+  esterni.forEach((u) => assert.match(u, /^https:\/\/(www\.gstatic\.com\/firebasejs|cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx)\//));
 });
 
 test('finestra della partita: ore dalla piattaforma nel ritrovo automatico', () => {
@@ -60,4 +80,11 @@ test('finestra della partita: ore dalla piattaforma nel ritrovo automatico', () 
   assert.match(js, /primaPiattaforma: inModifica\.primaPiattaforma/);
   assert.match(js, /dopoPiattaforma: inModifica\.dopoPiattaforma/);
   assert.match(js, /R\.notaFine\(/);
+});
+
+// sotto la piattaforma l'accesso è quello suo, che resta fino a «Esci»: la spunta non avrebbe effetto
+test('dashboard: «Ricorda» non si mostra sotto la piattaforma, e un rientro silenzioso non mostra avvisi', () => {
+  const js = leggi('app/admin.js');
+  assert.match(js, /\$\('accesso-ricorda'\)\.closest\('label'\)\.hidden = DO\.sottoPiattaforma\(\);/);
+  assert.match(js, /if \(messaggio\) DO\.avviso\(messaggio, 'errore'\);/);
 });
