@@ -36,6 +36,14 @@
   // ---------- accessi alla dashboard: supervisori e colleghi in sola visualizzazione ----------
   // la dashboard si apre anche dalla piattaforma TGI Sport (https://tgi-availability.web.app/availability/), con il suo accesso
   const sottoPiattaforma = (percorso = typeof location === 'undefined' ? '' : location.pathname) => String(percorso).startsWith('/availability/');
+  // Indirizzi da scrivere nelle email e nei messaggi: pagina degli operatori, pagina dei supervisori sul loro sito (lo script delle email
+  // ne ricava quella degli operatori) e dashboard come la si sta guardando.
+  function indirizzi(href = location.href) {
+    const u = new URL(href);
+    if (sottoPiattaforma(u.pathname)) return { operatori: CONFIG.SITO + 'index.html', admin: CONFIG.SITO + 'admin.html', dashboard: u.origin + '/availability/' };
+    const admin = new URL('admin.html', u).href;
+    return { operatori: new URL('index.html', u).href, admin, dashboard: admin };
+  }
   const normalizzaEmail = (e) => String(e || '').trim().toLowerCase();
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   // supervisori: admin e ops attivi della piattaforma (staff = { ruolo, attivo } o null) e l'admin iniziale, come ops() nelle regole;
@@ -389,7 +397,7 @@
     giorniA, bloccato, OPERATIVO_PREDEFINITO, NON_PIU_RINUNCIABILE, azioniConvocazione,
     STATI, nomeStato, leggi, scrivi, avviaPagina, ricordato, ricorda, leggiCopia, salvaCopia, dimentica,
     inviaEmail, avviso, copia, chiediAccesso, mostraDemo, CONFIG, inDemo: !CONFIG.FIREBASE,
-    versioneDa, nuovaVersione, soloMetadati, RUOLI, mansione, turnoRemoto, nomeTurno, tipoEvento, normalizzaEmail, sottoPiattaforma, tipoAccesso, controllaVisualizzatore, invitoVisualizzatore,
+    versioneDa, nuovaVersione, soloMetadati, RUOLI, mansione, turnoRemoto, nomeTurno, tipoEvento, normalizzaEmail, sottoPiattaforma, indirizzi, tipoAccesso, controllaVisualizzatore, invitoVisualizzatore,
     testoBlocco, telefonoValido, giorniDaCompilare, nomeMese, orariSovrapposti, chiedi, celleMese,
     ritrovoDelGiornoPrima, giornoRitrovo, ritrovoConGiorno, momentoRitrovo,
   });

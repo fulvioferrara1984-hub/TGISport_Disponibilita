@@ -35,7 +35,7 @@
     return on ? { s: 'A', n: 'On-site · ' + on.luogo, onsite: on } : (disp[id] && disp[id][d]) || { s: '', n: '' };
   };
   const etichettaGiorno = (d) => { const g = DO.giorno(d); return g.nome + ' ' + g.num + ' ' + g.mese; };
-  const linkSito = () => new URL('index.html', location.href).href;
+  const linkSito = () => DO.indirizzi().operatori;
 
   // ---------- schede ----------
   function mostra(nome) {
@@ -124,7 +124,7 @@
     // true quando eventi, richieste per evento e regole sono arrivati dal server (non dalla copia locale)
     get sincronizzato() { return sincronizzato; },
     apriMessaggi: (tipo, rif, operatoreId) => apriMessaggi(tipo, rif, operatoreId),
-    linkDashboard: () => new URL('admin.html', location.href).href,
+    linkDashboard: () => DO.indirizzi().dashboard,
     get vista() { return vista; },
     valore, impegni, etichettaGiorno, linkSito, mostra: (n) => mostra(n), esitoRichiesta: (r, email, whatsapp) => esitoRichiesta(r, email, whatsapp),
     // porta le schede (es. Convocazioni) alla settimana che contiene questo giorno
@@ -877,8 +877,9 @@
     e.preventDefault();
     const dati = {
       emailSupervisori: $('imp-email').value, emailAttive: $('imp-email-attive').checked,
-      // il link nelle email porta a questa pagina, direttamente agli aggiornamenti
-      urlAdmin: location.href.split('#')[0] + '#aggiornamenti',
+      // il link nelle email porta agli aggiornamenti della dashboard; è l'indirizzo sul sito degli operatori anche aprendola dalla
+      // piattaforma, perché lo script ne ricava il link della loro pagina
+      urlAdmin: DO.indirizzi().admin + '#aggiornamenti',
     };
     if (!$('imp-promemoria-giorni').disabled) {
       const giorni = DO.regole.numero($('imp-promemoria-giorni').value, { min: 1, max: 7, intero: true });

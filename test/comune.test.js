@@ -143,6 +143,19 @@ test('sotto la piattaforma solo dentro /availability/', () => {
   ['/', '/TGISport_Disponibilita/admin.html', '/admin.html', '/x/availability/', '/availability-vecchia/', undefined].forEach((p) => assert.equal(DO.sottoPiattaforma(p), false, String(p)));
 });
 
+test('indirizzi: dalla piattaforma i link degli operatori portano sempre al loro sito', () => {
+  const SITO = 'https://fulvioferrara1984-hub.github.io/TGISport_Disponibilita/';
+  const prima = DO.CONFIG.SITO;
+  DO.CONFIG.SITO = SITO;
+  try {
+    ['https://tgi-availability.web.app/availability/', 'https://tgi-availability.web.app/availability/#riepilogo', 'https://tgi-availability.web.app/availability/index.html?versione=1#x'].forEach((href) =>
+      assert.deepEqual(DO.indirizzi(href), { operatori: SITO + 'index.html', admin: SITO + 'admin.html', dashboard: 'https://tgi-availability.web.app/availability/' }, href));
+    // altrove le pagine sono una accanto all'altra, come sempre
+    assert.deepEqual(DO.indirizzi(SITO + 'admin.html#aggiornamenti'), { operatori: SITO + 'index.html', admin: SITO + 'admin.html', dashboard: SITO + 'admin.html' });
+    assert.deepEqual(DO.indirizzi('http://localhost:8765/admin.html'), { operatori: 'http://localhost:8765/index.html', admin: 'http://localhost:8765/admin.html', dashboard: 'http://localhost:8765/admin.html' });
+  } finally { DO.CONFIG.SITO = prima; }
+});
+
 test('controlli dell\'elenco in sola visualizzazione', () => {
   const c = (email, elenco = ['anna@x.it']) => DO.controllaVisualizzatore(email, elenco);
   assert.deepEqual(c(' Mario.Rossi@TGIsport.com '), { email: 'mario.rossi@tgisport.com' });
