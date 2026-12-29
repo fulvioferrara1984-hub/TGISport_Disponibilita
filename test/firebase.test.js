@@ -16,6 +16,7 @@ require('../app/richieste-evento.js');
 require('../app/messaggi.js');
 require('../app/building.js');
 require('../app/partite-piattaforma.js');
+require('../app/passi-piattaforma.js');
 require('../app/dati-firebase.js');
 const DO = window.DO, FB = DO.firebase;
 
@@ -715,4 +716,119 @@ test('avvisaAnnullamento: chiama emailAnnullamento dello script con il gettone d
     assert.deepEqual(await FB.avvisaAnnullamento('onsite', 'd1', 'https://x/'), { email: 1, nonInviate: [] });
     assert.deepEqual(chiamate, [['emailAnnullamento', { idToken: 'g', tipo: 'onsite', id: 'd1', urlSito: 'https://x/' }]]);
   } finally { DO.inviaEmail = prima; }
+});
+
+// ---------------------------------------------------------------- passo degli operatori sulla piattaforma (v55)
+// Archivio con i documenti in memoria: le scritture si applicano, gli ascolti consegnano subito. `avvisi`: le chiamate allo script.
+// Ogni archivio ha il suo gettone: la coda di una prova precedente, che parte dopo, non si mescola.
+let archivi = 0;
+async function archivioPassi(t, docs, o = {}) {
+  const avvisi = [], scritte = [], gettone = 'g' + (++archivi);
+  const snap = (p) => ({ id: p.split('/').pop(), exists: () => p in docs, data: () => docs[p], metadata: { fromCache: false } });
+  const scrivi = (tipo) => (r, dati) => { if (o.negate) throw Object.assign(new Error('no'), { code: o.negate }); scritte.push([tipo, r.path]); if (tipo === 'delete') delete docs[r.path]; else docs[r.path] = Object.assign({}, tipo === 'set' ? {} : docs[r.path], dati); };
+  let nuovi = 0;
+  const { FB } = archivioNuovo(Object.assign({}, o.utente || SUP, { getIdToken: async () => gettone }), {
+    collection: (db, nome) => ({ path: nome }), doc: (x, ...p) => ({ path: p.length ? p.join('/') : x.path + '/nuovo' + (nuovi++) }),
+    arrayUnion: (...v) => v, arrayRemove: () => [],
+    getDoc: async (r) => snap(r.path),
+    getDocs: async (q) => ({ docs: Object.keys(docs).filter((p) => p.startsWith(q.path + '/')).map(snap) }),
+    updateDoc: async (r, dati) => scrivi('update')(r, dati), deleteDoc: async (r) => scrivi('delete')(r),
+    writeBatch: () => { const f = []; return { set: (r, d) => f.push(['set', r, d]), update: (r, d) => f.push(['update', r, d]), delete: (r) => f.push(['delete', r]), commit: async () => f.forEach(([tipo, r, d]) => scrivi(tipo)(r, d)) }; },
+    runTransaction: async (db, lavoro) => lavoro({ get: async (r) => snap(r.path), set: scrivi('set'), update: scrivi('update') }),
+    onSnapshot: (r, ...resto) => {
+      const cb = resto.find((x) => typeof x === 'function');
+      if (['eventi', 'onsite'].includes(r.path)) cb({ docs: Object.keys(docs).filter((p) => p.startsWith(r.path + '/')).map(snap), docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } });
+      return () => {};
+    },
+  });
+  const prima = DO.inviaEmail;
+  DO.inviaEmail = async (azione, dati) => { if (azione !== 'passoOperatori' || dati.idToken !== gettone) return { email: 0 }; avvisi.push([dati.da, dati.progetti]); if (o.risposta) return o.risposta(); return { cambiati: 1, errori: 0 }; };
+  t.after(() => { DO.inviaEmail = prima; });
+  DO.avviaPagina(o.pagina || 'admin', () => {});
+  await FB.utente();
+  if (!o.pagina) FB.ascolta(() => {});
+  // gli avvisi del supervisore partono 1,5 secondi dopo l'ultima scrittura
+  const partiti = async () => { await new Promise((fatto) => setTimeout(fatto, o.pagina ? 20 : 1600)); return avvisi.splice(0).map(([da, ids]) => [da, ids.slice().sort()]); };
+  return { FB, scritte, partiti };
+}
+const partitaP = (progettoId, extra) => Object.assign({ tipo: 'partita', data: '2027-01-20', titolo: 'A – B', orario: '20:45', stato: 'confermato', operatoreId: 'op1', inviata: true, building: 'A' }, progettoId ? { progettoId } : {}, extra);
+const deploymentP = (progettoId, extra) => Object.assign({ progettoId, luogo: 'Lecce', sport: 'Football', titolo: 'A – B', giorni: [{ data: '2099-01-20', attivita: 'MD' }], da: '2099-01-20', a: '2099-01-20', posti: { TL: 0, OP: 2 }, destinatari: ['op1', 'op2'], accettatiTL: [], accettatiOP: ['op1'], rifiuti: [], esclusi: [], stato: 'aperta' }, extra);
+
+test('passo degli operatori: le modifiche del supervisore a una partita avvisano, quelle che non contano no', async (t) => {
+  const { FB, partiti } = await archivioPassi(t, { 'eventi/e1': partitaP('m1'), 'eventi/e2': partitaP('m2'), 'eventi/e3': partitaP('m3'), 'eventi/e4': partitaP(''), 'eventi/e5': partitaP('') });
+  await FB.aggiornaEvento('e1', { note: 'x' }, 'Modificato');
+  await FB.aggiornaEvento('e4', { stato: 'confermato' }, 'Confermata');   // non collegata
+  assert.deepEqual(await partiti(), []);
+  // scritture ravvicinate: una chiamata sola
+  await FB.aggiornaEvento('e1', { stato: 'confermato' }, 'Confermata dal supervisore');
+  await FB.eliminaEvento('e2');
+  await FB.aggiornaEvento('e3', { progettoId: '' }, 'Scollegata');
+  await FB.aggiornaEvento('e5', { progettoId: 'm5' }, 'Collegata');
+  assert.deepEqual(await partiti(), [['supervisore', ['m1', 'm2', 'm3', 'm5']]]);
+});
+
+test('passo degli operatori: invio delle convocazioni, giro dalla piattaforma e building da rimandare', async (t) => {
+  const vista = { data: '2027-01-20', titolo: 'A – B', orario: '20:45', inviata: true, stato: 'confermato', convocazione: '', fine: '' };
+  const { FB, partiti } = await archivioPassi(t, { 'eventi/e1': partitaP('m1'), 'eventi/e2': partitaP('m2'), 'eventi/e3': partitaP('m3'), 'eventi/e4': partitaP('m4') });
+  await FB.inviaConvocazioni([{ id: 'e1', tipo: 'partita' }], [], '');
+  assert.equal(await FB.aggiornaDallaPiattaforma('e2', Object.assign({ progettoId: 'm2' }, vista), { orario: '18:00', stato: 'assegnato', inviata: false }, 'KO'), true);
+  assert.equal(await FB.aggiornaDallaPiattaforma('e3', Object.assign({ progettoId: 'altro' }, vista), { stato: 'assegnato' }, 'KO'), false);   // non scritta
+  assert.equal(await FB.scriviBuilding('e4', 'A', 'B', true, { data: '2027-01-20', titolo: 'A – B' }), true);
+  assert.deepEqual(await partiti(), [['supervisore', ['m1', 'm2', 'm4']]]);
+  // solo il building scritto, la conferma resta: niente avviso
+  assert.equal(await FB.scriviBuilding('e3', 'A', 'B', false, { data: '2027-01-20', titolo: 'A – B' }), true);
+  assert.deepEqual(await partiti(), []);
+});
+
+test('passo degli operatori: le modifiche ai deployment on-site', async (t) => {
+  const nuovo = { progettoId: 'm9', giorniRichiesti: [], titolo: 'A – B', luogo: 'Lecce', sport: 'Football', note: '', giorni: [{ data: '2099-01-20', attivita: 'MD' }], posti: { TL: 0, OP: 1 }, destinatari: ['op1'] };
+  const { FB, partiti } = await archivioPassi(t, { 'onsite/d1': deploymentP('m1'), 'onsite/d2': deploymentP('m2'), 'onsite/d3': deploymentP('m3'), 'onsite/d4': deploymentP('m4') });
+  await FB.creaOnsite(nuovo, { compenso: 0 });
+  await FB.modificaOnsite('d1', { posti: { TL: 0, OP: 1 } }, {});
+  await FB.togliOnsite('d2', 'op1');
+  await FB.statoOnsite('d3', 'annullata');
+  await FB.segnaRivisto('d4', [{ data: '2099-01-20', attivita: 'MD' }]);
+  assert.deepEqual(await partiti(), [['supervisore', ['m1', 'm2', 'm3', 'm4', 'm9']]]);
+  await FB.modificaOnsite('d1', { note: 'x' }, {});
+  assert.deepEqual(await partiti(), []);
+});
+
+test('passo degli operatori: una scrittura rifiutata non avvisa', async (t) => {
+  const { FB, partiti } = await archivioPassi(t, { 'eventi/e1': partitaP('m1') }, { negate: 'unavailable' });
+  await assert.rejects(FB.aggiornaEvento('e1', { stato: 'confermato' }, ''));
+  assert.deepEqual(await partiti(), []);
+});
+
+const OPERATORE = { uid: 'u1', email: 'x@operatori', emailVerified: true, getIdToken: async () => 'g' };
+const docsOperatore = (extra) => Object.assign({ 'utenti/u1': { operatoreId: 'op1' }, 'operatori/op1': { nome: 'Mario', attivo: true, uid: 'u1', onsite: 'OP' }, 'impostazioni/operativo': {} }, extra);
+
+test('passo degli operatori: chi risponde a una convocazione avvisa subito, senza aspettare lo script', async (t) => {
+  // lo script non risponde mai: la conferma si chiude lo stesso
+  const { FB, partiti, scritte } = await archivioPassi(t, docsOperatore({ 'eventi/e1': partitaP('m1', { stato: 'convocato' }), 'eventi/e2': partitaP('', { stato: 'convocato' }) }), { utente: OPERATORE, pagina: 'operatore', risposta: () => new Promise(() => {}) });
+  const mie = await FB.mieConvocazioni();
+  assert.deepEqual(mie.map((c) => [c.id, c.progettoId]), [['e1', 'm1'], ['e2', '']]);
+  await FB.rispondiConvocazione(mie[0], 'confermato', '');
+  assert.ok(scritte.some(([, p]) => p === 'eventi/e1'));
+  assert.deepEqual(await partiti(), [['operatore', ['m1']]]);
+  await FB.rispondiConvocazione(mie[0], 'rifiutato', 'impegno');
+  assert.deepEqual(await partiti(), [['operatore', ['m1']]]);
+  await FB.rispondiConvocazione(mie[1], 'confermato', '');   // partita non collegata alla piattaforma
+  assert.deepEqual(await partiti(), []);
+});
+
+test('passo degli operatori: script in errore o scrittura fallita, dal lato dell\'operatore', async (t) => {
+  const rotto = await archivioPassi(t, docsOperatore({ 'eventi/e1': partitaP('m1', { stato: 'convocato' }) }), { utente: OPERATORE, pagina: 'operatore', risposta: async () => { throw new Error('Script fermo.'); } });
+  await rotto.FB.rispondiConvocazione({ id: 'e1', tipo: 'partita', data: '2027-01-20', progettoId: 'm1' }, 'confermato', '');
+  assert.deepEqual(await rotto.partiti(), [['operatore', ['m1']]]);
+  const negata = await archivioPassi(t, docsOperatore({ 'eventi/e1': partitaP('m1') }), { utente: OPERATORE, pagina: 'operatore', negate: 'unavailable' });
+  await assert.rejects(negata.FB.rispondiConvocazione({ id: 'e1', tipo: 'partita', data: '2027-01-20', progettoId: 'm1' }, 'confermato', ''));
+  assert.deepEqual(await negata.partiti(), []);
+});
+
+test('passo degli operatori: chi accetta un on-site avvisa con l\'evento del deployment; chi rifiuta no', async (t) => {
+  const { FB, partiti } = await archivioPassi(t, docsOperatore({ 'onsite/d1': deploymentP('m1', { accettatiOP: [] }), 'onsite/d2': deploymentP('m2', { accettatiOP: [] }) }), { utente: OPERATORE, pagina: 'operatore' });
+  await FB.rispondiOnsite('d1', true);
+  assert.deepEqual(await partiti(), [['operatore', ['m1']]]);
+  await FB.rispondiOnsite('d2', false);
+  assert.deepEqual(await partiti(), []);
 });

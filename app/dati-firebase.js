@@ -263,6 +263,18 @@
     return DO.inviaEmail(azione, Object.assign({ idToken }, dati));
   }
 
+  // ---------- passo degli operatori sulla piattaforma (v55) ----------
+  // Dopo una scrittura riuscita che può cambiare l'esito si avvisa lo script con l'id dell'evento della piattaforma (progettoId).
+  // Sempre in sottofondo: nessuno aspetta la risposta né ne vede gli errori. Le scritture ravvicinate dei supervisori fanno una chiamata sola.
+  const avvisaPassi = (da, attesa, massimo) => DO.passiPiattaforma.coda({ attesa, massimo, invia: async (progetti) => {
+    if (DO.CONFIG.EMULATORI) { console.info('passoOperatori (emulatori, nella cartella della piattaforma: node test/passi-operatori-emulatore.ts ' + progetti.join(' ') + ')'); return; }
+    try { await email('passoOperatori', { da, progetti }); } catch (e) { console.warn('Passo degli operatori non aggiornato:', e.message); }
+  } });
+  const passiSupervisore = avvisaPassi('supervisore', 1500, 50), passiOperatore = avvisaPassi('operatore', 0, 1);
+  // progettoId di partite e deployment, dagli ascolti della dashboard: dopo un'eliminazione o uno scollegamento vale quello di prima
+  const legami = { eventi: new Map(), onsite: new Map() };
+  const ricordaLegami = (raccolta, elenco) => { legami[raccolta] = new Map(elenco.filter((x) => x.progettoId).map((x) => [x.id, x.progettoId])); };
+
   // ---------- operatore ----------
   async function mieDisponibilita() {
     // la scheda dell'operatore è appena stata letta all'accesso o all'apertura della pagina: non si rilegge
@@ -375,6 +387,7 @@
       F.onSnapshot(F.query(F.collection(db, 'eventi'), F.where('data', '>=', DO.regole.stagione(DO.oggi()).da)), { includeMetadataChanges: true }, (s) => {
         if (stato.eventi !== null && DO.soloMetadati(s, dalServer.eventi)) return;
         stato.eventi = s.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        ricordaLegami('eventi', stato.eventi);
         dalServer.eventi = !s.metadata.fromCache;
         pronto();
       }, erroreNuovo('eventi', [])),
@@ -392,6 +405,7 @@
       }, erroreNuovo('operativo', Object.assign({}, DO.OPERATIVO_PREDEFINITO))),
       F.onSnapshot(F.query(F.collection(db, 'onsite'), F.where('a', '>=', DO.regole.stagione(DO.oggi()).da)), (s) => {
         stato.onsite = s.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        ricordaLegami('onsite', stato.onsite);
         pronto();
       }, erroreNuovo('onsite', [], SENZA_ONSITE)),
       F.onSnapshot(F.collection(db, 'onsiteRiservato'), (s) => {
@@ -535,8 +549,8 @@
     return campi;
   }
 
-  function creaEventi(lista) {
-    return scrivi(async () => {
+  async function creaEventi(lista) {
+    await scrivi(async () => {
       for (let i = 0; i < lista.length; i += 400) {
         const batch = F.writeBatch(db);
         lista.slice(i, i + 400).forEach((e) => {
@@ -548,16 +562,22 @@
         await batch.commit();
       }
     });
+    passiSupervisore.aggiungi(...lista.map((e) => e.progettoId));
   }
 
   // campi: modifiche ai dati dell'evento; nota: riga da aggiungere allo storico
-  function aggiornaEvento(id, campi, nota) {
-    const dati = Object.assign({}, campi);
+  async function aggiornaEvento(id, campi, nota) {
+    const dati = Object.assign({}, campi), prima = legami.eventi.get(id);
     if (nota) dati.storico = F.arrayUnion(voce(nota));
-    return scrivi(() => F.updateDoc(F.doc(db, 'eventi', id), dati));
+    await scrivi(() => F.updateDoc(F.doc(db, 'eventi', id), dati));
+    if (DO.passiPiattaforma.conta(campi)) passiSupervisore.aggiungi(prima, campi.progettoId);
   }
 
-  const eliminaEvento = (id) => scrivi(() => F.deleteDoc(F.doc(db, 'eventi', id)));
+  async function eliminaEvento(id) {
+    const prima = legami.eventi.get(id);
+    await scrivi(() => F.deleteDoc(F.doc(db, 'eventi', id)));
+    passiSupervisore.aggiungi(prima);
+  }
 
   // Le convocazioni diventano visibili agli operatori; le email partono in sottofondo.
   async function inviaConvocazioni(eventi, contatti, urlSito) {
@@ -573,6 +593,7 @@
         await batch.commit();
       }
     });
+    passiSupervisore.aggiungi(...eventi.map((e) => legami.eventi.get(e.id)));
     const conEmail = contatti.filter((c) => c.email);
     // dentro un oggetto: restituire direttamente la promessa farebbe aspettare l'invio delle email
     return { inviate: conEmail.length ? email('emailConvocazioni', { convocazioni: conEmail, urlSito }) : Promise.resolve({ email: 0 }) };
@@ -633,7 +654,9 @@
         const e = d.data();
         return { id: d.id, tipo: e.tipo, competizione: e.competizione, round: e.round, sport: e.sport, data: e.data, titolo: e.titolo,
           orario: e.orario, convocazione: e.convocazione, convocazioneCalcolata: e.convocazioneCalcolata || '',
-          fine: e.fine || '', fineCalcolata: e.fineCalcolata || '', stato: e.stato, risposta: e.risposta || '' };
+          fine: e.fine || '', fineCalcolata: e.fineCalcolata || '', stato: e.stato, risposta: e.risposta || '',
+          // l'evento della piattaforma, per avvisarla dopo la risposta: un identificativo, non un dato riservato
+          progettoId: e.progettoId || '' };
       });
     } catch (e) {
       // un accesso revocato lo segnala già mieDisponibilita: qui, nel dubbio, nessuna convocazione
@@ -665,6 +688,7 @@
       }
       return negato(e, 'Il tuo accesso non è più valido: contatta i supervisori.');
     }
+    passiOperatore.aggiungi(ev.progettoId);
     if (stato === 'rifiutato') {
       email('notificaRisposta', { evento: voce, stato, motivo })
         .catch((e) => console.warn('Email ai supervisori non inviata:', e.message));
@@ -701,6 +725,7 @@
       batch.set(F.doc(db, 'onsiteRiservato', rif.id), { compenso });
       await batch.commit();
     });
+    passiSupervisore.aggiungi(completa.progettoId);
     const { senzaEmail, conEmail } = contattiEmail(extra);
     return { id: rif.id, senzaEmail, inviate: mandaRichiestaOnsite(completa, conEmail, extra.urlSito) };
   }
@@ -748,12 +773,13 @@
   // nel frattempo) non si scrive.
   async function scriviBuilding(id, vecchio, nuovo, rimanda, atteso) {
     const rif = F.doc(db, 'eventi', id);
-    let scritto = false;
+    let scritto = false, progettoId = '';
     await scrivi(() => F.runTransaction(db, async (t) => {
       scritto = false;
       const d = await t.get(rif);
       if (!d.exists()) return;
       const e = d.data();
+      progettoId = e.progettoId;
       const stessoBuilding = vecchio === undefined ? e.building === undefined : e.building === vecchio;
       const stessaPartita = !!atteso && e.data === atteso.data && e.titolo === atteso.titolo;
       if (e.inviata !== true || !['convocato', 'confermato'].includes(e.stato) || !stessoBuilding || !stessaPartita) return;
@@ -763,6 +789,7 @@
         : { building: nuovo, storico: F.arrayUnion(voce('Building dalla piattaforma: ' + nuovo)) });
       scritto = true;
     }));
+    if (scritto && rimanda) passiSupervisore.aggiungi(progettoId);
     return scritto;
   }
 
@@ -841,12 +868,13 @@
   // nel frattempo, per esempio il supervisore ha salvato la finestra dell'evento, non si scrive). true = scritta.
   async function aggiornaDallaPiattaforma(id, atteso, campi, nota) {
     const rif = F.doc(db, 'eventi', id);
-    let scritto = false;
+    let scritto = false, prima = '';
     await scrivi(() => F.runTransaction(db, async (t) => {
       scritto = false;
       const d = await t.get(rif);
       if (!d.exists()) return;
       const e = d.data();
+      prima = e.progettoId;
       // anche ritrovo e fine scritti a mano: un override scritto mentre gira il giro vince (assenti contano come '');
       // anche le ore della piattaforma, con assente (undefined) diverso da null
       const uguale = ['progettoId', 'data', 'titolo', 'orario', 'inviata', 'stato', 'convocazione', 'fine', 'primaPiattaforma', 'dopoPiattaforma'].every((k) => {
@@ -859,12 +887,14 @@
       t.update(rif, Object.assign({}, campi, { storico: F.arrayUnion(voce(nota)) }));
       scritto = true;
     }));
+    if (scritto && DO.passiPiattaforma.conta(campi)) passiSupervisore.aggiungi(prima, campi.progettoId);
     return scritto;
   }
 
   // «Segna come rivisto»: i giorni dell'evento di adesso diventano quelli richiesti e l'avviso «giorni cambiati» si chiude
   async function segnaRivisto(id, giorni) {
     await scrivi(() => F.updateDoc(F.doc(db, 'onsite', id), { giorniRichiesti: DO.onsite.soloGiorni(giorni) }));
+    passiSupervisore.aggiungi(legami.onsite.get(id));
   }
 
   async function leggiOnsite(id) {
@@ -893,19 +923,25 @@
       if (!e || !e.code) throw e;   // errori di controllo (posti, annullato…): così come sono
       return negato(e, 'Sessione scaduta: accedi di nuovo.');
     }
+    // degli altri campi il passo non tiene conto (i giorni di un deployment non si modificano)
+    if (nuovi.posti) passiSupervisore.aggiungi(d.progettoId);
     const { senzaEmail, conEmail } = contattiEmail(extra);
     return { senzaEmail, inviate: mandaRichiestaOnsite(Object.assign({}, d, nuovi), conEmail, extra && extra.urlSito) };
   }
 
-  const togliOnsite = (id, idOperatore) => scrivi(() => F.updateDoc(F.doc(db, 'onsite', id), {
-    accettatiTL: F.arrayRemove(idOperatore), accettatiOP: F.arrayRemove(idOperatore), esclusi: F.arrayUnion(idOperatore),
-  }));
+  async function togliOnsite(id, idOperatore) {
+    await scrivi(() => F.updateDoc(F.doc(db, 'onsite', id), {
+      accettatiTL: F.arrayRemove(idOperatore), accettatiOP: F.arrayRemove(idOperatore), esclusi: F.arrayUnion(idOperatore),
+    }));
+    passiSupervisore.aggiungi(legami.onsite.get(id));
+  }
 
   async function statoOnsite(id, stato) {
     if (!['aperta', 'chiusa', 'annullata'].includes(stato)) throw new Error('Stato non valido.');
     const d = await leggiOnsite(id);
     if (d.stato === 'annullata' && stato !== 'annullata') throw new Error('Il deployment è annullato.');
     await scrivi(() => F.updateDoc(F.doc(db, 'onsite', id), { stato }));
+    passiSupervisore.aggiungi(d.progettoId);
   }
 
   // Operatori: solo i deployment mandati a loro (le regole lo pretendono anche nella ricerca)
@@ -962,6 +998,7 @@
       }
       return negato(e, 'Il tuo accesso non è più valido: contatta i supervisori.');
     }
+    if (accetto) passiOperatore.aggiungi(d.progettoId);
     if (accetto) email('notificaOnsite', { id }).catch((e) => console.warn('Email ai supervisori non inviata:', e.message));
   }
 
