@@ -57,6 +57,8 @@ Dalla versione 56 la dashboard si apre dalla piattaforma (*Tools → Operator av
 - **`https://tgi-availability.web.app/availability/`**: a ogni pubblicazione la piattaforma copia da `main` di questo repository `admin.html`, `app/` e `Logo/`. La pagina usa l'accesso della piattaforma (app Firebase predefinita dello stesso indirizzo) e ne tiene una copia solo in memoria (`updateCurrentUser`); *Esci* porta a `/sign-out`, che chiude l'accesso di tutte e due. La copia dei dati sul computer è di una persona sola: se entra qualcun altro, o si esce, si cancella.
 - **GitHub Pages**: come prima, con il suo accesso.
 
+Lì vale anche la CSP della piattaforma (`firebase/firebase.json`, voce `/availability/**`): niente codice scritto dentro `admin.html`, e uno script o un servizio di un altro sito va aggiunto prima a quell'elenco.
+
 La pagina degli operatori resta solo su GitHub Pages, e lì portano sempre i link delle email e dei messaggi (`SITO` in `app/config.js`, funzione `DO.indirizzi`). **Per questo, dopo un push qui, la dashboard sotto la piattaforma si aggiorna solo ripubblicando la piattaforma**: `gh workflow run pubblica.yml --repo fulvioferrara1984-hub/TGISport_Piattaforma`, oppure al suo prossimo push. Spec: `UnionePiattaforme/docs/superpowers/specs/2026-12-29-ingresso-unico-disponibilita-design.md`.
 
 Nel repository pubblico non ci sono dati né password. La configurazione in `app/config.js` non è segreta: la protezione sta nelle regole.

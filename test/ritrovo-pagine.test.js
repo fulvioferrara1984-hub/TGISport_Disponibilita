@@ -64,6 +64,17 @@ test('dashboard: indirizzi presi da DO.indirizzi, mai ricavati dalla pagina', ()
   assert.doesNotMatch(js, /new URL\('(index|admin)\.html'/);
 });
 
+// sotto la piattaforma la CSP blocca il codice scritto nella pagina e gli script di altri siti che non conosce (firebase/firebase.json, là)
+test('dashboard: niente codice scritto nella pagina, script solo dai siti ammessi', () => {
+  const html = leggi('admin.html');
+  assert.doesNotMatch(html, /\son[a-z]+\s*=\s*["']/i);
+  assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/i);
+  const app = fs.readdirSync(path.join(__dirname, '..', 'app')).filter((f) => f.endsWith('.js'));
+  const esterni = app.flatMap((f) => leggi('app/' + f).match(/https:\/\/[^'"\s]+(?:\.js|\/firebasejs\/[^'"\s]*)(?=['"])/g) || []);
+  assert.ok(esterni.length >= 2);
+  esterni.forEach((u) => assert.match(u, /^https:\/\/(www\.gstatic\.com\/firebasejs|cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx)\//));
+});
+
 test('finestra della partita: ore dalla piattaforma nel ritrovo automatico', () => {
   const js = leggi('app/convocazioni.js');
   assert.match(js, /primaPiattaforma: inModifica\.primaPiattaforma/);
