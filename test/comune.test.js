@@ -138,6 +138,11 @@ test('indirizzo non confermato: non entra nessuno', () => {
   assert.equal(t({ inElenco: true }), 'nessuno');
 });
 
+test('sotto la piattaforma solo dentro /availability/', () => {
+  ['/availability/', '/availability/index.html'].forEach((p) => assert.equal(DO.sottoPiattaforma(p), true, p));
+  ['/', '/TGISport_Disponibilita/admin.html', '/admin.html', '/x/availability/', '/availability-vecchia/', undefined].forEach((p) => assert.equal(DO.sottoPiattaforma(p), false, String(p)));
+});
+
 test('controlli dell\'elenco in sola visualizzazione', () => {
   const c = (email, elenco = ['anna@x.it']) => DO.controllaVisualizzatore(email, elenco);
   assert.deepEqual(c(' Mario.Rossi@TGIsport.com '), { email: 'mario.rossi@tgisport.com' });

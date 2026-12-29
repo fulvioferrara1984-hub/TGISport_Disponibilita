@@ -943,7 +943,12 @@
       $('accesso-errore').hidden = false;
       return;
     }
-    if (!u) {
+    if (!u || u.negato) {
+      // sotto la piattaforma: è dentro con un'email che qui non ha accesso; può farsi abilitare o entrare con un'altra
+      if (u) {
+        $('accesso-errore').textContent = u.email + ' non ha accesso alla dashboard: chiedi a un admin della piattaforma, oppure entra con un\'altra email.';
+        $('accesso-errore').hidden = false;
+      }
       u = await DO.chiediAccesso(() => {
         const email = $('accesso-email').value, password = $('accesso-password').value;
         if (!primoAccesso) return DO.dati.accediSupervisore(email, password, $('accesso-ricorda').checked);
@@ -1004,9 +1009,9 @@
 
   $('btn-esci').addEventListener('click', async () => {
     if (ferma) ferma();
-    await DO.dati.esci();
+    const dove = await DO.dati.esci();
     DO.dimentica();
-    location.replace(location.pathname);
+    location.replace(dove || location.pathname);
   });
 
   DO.avviaPagina('admin', (messaggio) => {

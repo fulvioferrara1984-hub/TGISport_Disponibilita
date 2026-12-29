@@ -34,6 +34,8 @@
     + '?subject=' + encodeURIComponent(oggetto) + '&body=' + encodeURIComponent(String(testo).replace(/\r?\n/g, '\r\n'));
 
   // ---------- accessi alla dashboard: supervisori e colleghi in sola visualizzazione ----------
+  // la dashboard si apre anche dalla piattaforma TGI Sport (https://tgi-availability.web.app/availability/), con il suo accesso
+  const sottoPiattaforma = (percorso = typeof location === 'undefined' ? '' : location.pathname) => String(percorso).startsWith('/availability/');
   const normalizzaEmail = (e) => String(e || '').trim().toLowerCase();
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   // supervisori: admin e ops attivi della piattaforma (staff = { ruolo, attivo } o null) e l'admin iniziale, come ops() nelle regole;
@@ -387,7 +389,7 @@
     giorniA, bloccato, OPERATIVO_PREDEFINITO, NON_PIU_RINUNCIABILE, azioniConvocazione,
     STATI, nomeStato, leggi, scrivi, avviaPagina, ricordato, ricorda, leggiCopia, salvaCopia, dimentica,
     inviaEmail, avviso, copia, chiediAccesso, mostraDemo, CONFIG, inDemo: !CONFIG.FIREBASE,
-    versioneDa, nuovaVersione, soloMetadati, RUOLI, mansione, turnoRemoto, nomeTurno, tipoEvento, normalizzaEmail, tipoAccesso, controllaVisualizzatore, invitoVisualizzatore,
+    versioneDa, nuovaVersione, soloMetadati, RUOLI, mansione, turnoRemoto, nomeTurno, tipoEvento, normalizzaEmail, sottoPiattaforma, tipoAccesso, controllaVisualizzatore, invitoVisualizzatore,
     testoBlocco, telefonoValido, giorniDaCompilare, nomeMese, orariSovrapposti, chiedi, celleMese,
     ritrovoDelGiornoPrima, giornoRitrovo, ritrovoConGiorno, momentoRitrovo,
   });
