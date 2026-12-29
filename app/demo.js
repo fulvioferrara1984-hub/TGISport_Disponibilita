@@ -110,7 +110,7 @@
     carica();
     // nella demo un'email qualsiasi entra da supervisore; quelle dell'elenco in sola visualizzazione
     const e = DO.normalizzaEmail(email);
-    const sola = DO.tipoAccesso({ email: e, verificata: true, supervisori: SUPERVISORI(), inElenco: inElenco(e) }) === 'sola';
+    const sola = DO.tipoAccesso({ email: e, verificata: true, staff: null, adminIniziale: DO.CONFIG && DO.CONFIG.ADMIN_INIZIALE, inElenco: inElenco(e) }) === 'sola';
     const accesso = sola ? { admin: true, sola: true, email: e } : { admin: true, email: e };
     DO.scrivi(chiaveSessione(), accesso, ricorda);
     DO.ricorda(ricorda);
@@ -471,7 +471,6 @@
   // ---------- accessi in sola visualizzazione ----------
   const NO_ACCESSO = 'Questa email non ha accesso alla dashboard: chiedi a un supervisore.';
   function COLLEGHI_DEMO() { return [{ email: 'collega@esempio.it', aggiunto: new Date().toISOString(), da: 'demo' }]; }
-  const SUPERVISORI = () => (DO.CONFIG && DO.CONFIG.SUPERVISORI) || [];
   const inElenco = (email) => (dati.visualizzatori || []).some((v) => v.email === DO.normalizzaEmail(email));
   const solaLettura = () => { const s = DO.leggi(chiaveSessione()); return !!(s && s.sola); };
   // come le regole di Firestore: l'elenco lo cambiano solo i supervisori
@@ -480,7 +479,7 @@
   async function aggiungiVisualizzatore(email) {
     await pausa(100);
     soloSupervisori();
-    const r = DO.controllaVisualizzatore(email, dati.visualizzatori.map((v) => v.email), SUPERVISORI());
+    const r = DO.controllaVisualizzatore(email, dati.visualizzatori.map((v) => v.email));
     if (r.errore) throw new Error(r.errore);
     dati.visualizzatori.push({ email: r.email, aggiunto: new Date().toISOString(), da: 'demo' });
     salva();

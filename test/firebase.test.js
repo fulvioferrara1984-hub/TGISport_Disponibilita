@@ -8,7 +8,7 @@ register('./firebase-finto.mjs', pathToFileURL(__filename));
 const memoria = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 global.localStorage = memoria();
 global.sessionStorage = memoria();
-global.window = { addEventListener() {}, DO_CONFIG: { FIREBASE: { apiKey: 'prova' }, SUPERVISORI: ['sup@x.it'] } };
+global.window = { addEventListener() {}, DO_CONFIG: { FIREBASE: { apiKey: 'prova' }, ADMIN_INIZIALE: 'sup@x.it' } };
 require('../app/comune.js');
 require('../app/onsite.js');
 require('../app/regole.js');
@@ -86,6 +86,61 @@ test('collega tolto: si cancella anche la copia dei dati sul dispositivo', async
   assert.ok(chiamate.includes('terminate') && chiamate.includes('clearIndexedDbPersistence'), chiamate.join());
   assert.equal(DO.ricordato(), false);
   DO.ricorda(false);
+});
+
+// ---------------------------------------------------------------- ingresso unico: chi entra lo dice lo staff della piattaforma
+// documenti = { percorso: dati }; una funzione al posto dei dati lancia il suo errore
+const lettureDa = (documenti, letti) => async (rif) => {
+  letti.push(rif.path);
+  const d = documenti[rif.path];
+  if (typeof d === 'function') d();
+  return { exists: () => d !== undefined, data: () => d };
+};
+const errore = (code) => () => { throw Object.assign(new Error(code), { code }); };
+const entrato = (email) => ({ email, emailVerified: true, getIdToken: async () => 'g' });
+
+test('ops e admin attivi della piattaforma: supervisori, con una sola lettura', async () => {
+  for (const ruolo of ['ops', 'admin']) {
+    const letti = [];
+    const { FB } = archivioNuovo(entrato('Anna@x.it'), { getDoc: lettureDa({ 'staff/anna@x.it': { ruolo, attivo: true } }, letti) });
+    DO.avviaPagina('admin', () => {});
+    assert.deepEqual(await FB.utente(), { admin: true, email: 'anna@x.it' });
+    assert.deepEqual(letti, ['staff/anna@x.it']);
+  }
+});
+
+test('admin iniziale: supervisore senza letture, quindi anche senza rete', async () => {
+  const letti = [];
+  const { FB } = archivioNuovo(entrato('sup@x.it'), { getDoc: lettureDa({ 'staff/sup@x.it': errore('unavailable') }, letti) });
+  DO.avviaPagina('admin', () => {});
+  assert.deepEqual(await FB.utente(), { admin: true, email: 'sup@x.it' });
+  assert.deepEqual(letti, []);
+});
+
+test('marketing: entra solo se è nell\'elenco in sola visualizzazione', async () => {
+  const staff = { 'staff/anna@x.it': { ruolo: 'marketing', attivo: true } };
+  let letti = [];
+  let a = archivioNuovo(entrato('anna@x.it'), { getDoc: lettureDa(staff, letti) });
+  DO.avviaPagina('admin', () => {});
+  assert.equal(await a.FB.utente(), null);
+  assert.deepEqual(letti, ['staff/anna@x.it', 'visualizzatori/anna@x.it']);
+  a = archivioNuovo(entrato('anna@x.it'), { getDoc: lettureDa(Object.assign({ 'visualizzatori/anna@x.it': {} }, staff), []) });
+  DO.avviaPagina('admin', () => {});
+  assert.deepEqual(await a.FB.utente(), { admin: true, sola: true, email: 'anna@x.it' });
+});
+
+test('ruolo non leggibile per la rete: errore di connessione, non «non hai accesso», e nessuna uscita', async () => {
+  let uscite = 0;
+  const { FB } = archivioNuovo(entrato('anna@x.it'), { getDoc: lettureDa({ 'staff/anna@x.it': errore('unavailable') }, []), signOut: async () => { uscite++; } });
+  DO.avviaPagina('admin', () => {});
+  await assert.rejects(FB.utente(), /Connessione non riuscita/);
+  assert.equal(uscite, 0);
+});
+
+test('lettura dello staff negata: come se il documento non ci fosse', async () => {
+  const { FB } = archivioNuovo(entrato('anna@x.it'), { getDoc: lettureDa({ 'staff/anna@x.it': errore('permission-denied'), 'visualizzatori/anna@x.it': {} }, []) });
+  DO.avviaPagina('admin', () => {});
+  assert.deepEqual(await FB.utente(), { admin: true, sola: true, email: 'anna@x.it' });
 });
 
 test('modifica di un deployment: posti controllati sui dati letti nella transazione', async () => {

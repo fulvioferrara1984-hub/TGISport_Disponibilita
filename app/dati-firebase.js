@@ -166,29 +166,35 @@
 
   // ---------- supervisori: ognuno con il proprio account ----------
   const normalizzaEmail = (e) => String(e || '').trim().toLowerCase();
-  const eSupervisore = (e) => (DO.CONFIG.SUPERVISORI || []).map(normalizzaEmail).includes(normalizzaEmail(e));
   // un messaggio che non è un errore (es. "controlla la posta"): la scheda di accesso lo mostra in blu
   const informa = (testo) => Object.assign(new Error(testo), { info: true });
 
-  // l'accesso si decide dopo l'ingresso (supervisori nel codice, colleghi nell'elenco): qui solo il formato
+  // l'accesso si decide dopo l'ingresso (ruolo nella piattaforma, colleghi nell'elenco): qui solo il formato
   function controllaEmail(email) {
     const e = normalizzaEmail(email);
     if (!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(e)) throw new Error('Scrivi un\'email valida.');
     return e;
   }
 
-  // Supervisore, collega in sola visualizzazione (visualizzatori/{email}) o nessun accesso
+  // documento che dice chi può entrare: null se non c'è o se la lettura è negata; senza rete l'errore resta un errore
+  async function permesso(raccolta, email) {
+    try {
+      const d = await F.getDoc(F.doc(db, raccolta, email));
+      return d.exists() ? d.data() : null;
+    } catch (e) {
+      if (e.code !== 'permission-denied') throw traduci(e);
+      return null;
+    }
+  }
+
+  // Supervisore (staff/{email} della piattaforma), collega in sola visualizzazione (visualizzatori/{email}) o nessun accesso
   async function accessoDashboard(u) {
     const email = normalizzaEmail(u.email);
-    let inElenco = false;
-    if (u.emailVerified && !eSupervisore(email)) {
-      try {
-        inElenco = (await F.getDoc(F.doc(db, 'visualizzatori', email))).exists();
-      } catch (e) {
-        if (e.code !== 'permission-denied') throw traduci(e);
-      }
-    }
-    const tipo = DO.tipoAccesso({ email, verificata: u.emailVerified, supervisori: DO.CONFIG.SUPERVISORI, inElenco });
+    const chi = { email, verificata: u.emailVerified, adminIniziale: DO.CONFIG.ADMIN_INIZIALE, staff: null, inElenco: false };
+    const daCercare = () => u.emailVerified && DO.tipoAccesso(chi) !== 'supervisore';   // si legge solo ciò che serve a decidere
+    if (daCercare()) chi.staff = await permesso('staff', email);
+    if (daCercare()) chi.inElenco = !!(await permesso('visualizzatori', email));
+    const tipo = DO.tipoAccesso(chi);
     accessoSola = tipo === 'sola';
     return tipo === 'supervisore' ? { admin: true, email } : tipo === 'sola' ? { admin: true, sola: true, email } : null;
   }
@@ -1118,7 +1124,7 @@
   }
 
   async function aggiungiVisualizzatore(email) {
-    const r = DO.controllaVisualizzatore(email, [], DO.CONFIG.SUPERVISORI);
+    const r = DO.controllaVisualizzatore(email, []);
     if (r.errore) throw new Error(r.errore);
     const rif = F.doc(db, 'visualizzatori', r.email);
     await scriviElenco(async () => {

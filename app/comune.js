@@ -36,17 +36,18 @@
   // ---------- accessi alla dashboard: supervisori e colleghi in sola visualizzazione ----------
   const normalizzaEmail = (e) => String(e || '').trim().toLowerCase();
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-  // supervisori: elenco nel codice; colleghi: elenco in Firestore (inElenco); sempre con l'indirizzo confermato
-  function tipoAccesso({ email, verificata, supervisori, inElenco }) {
+  // supervisori: admin e ops attivi della piattaforma (staff = { ruolo, attivo } o null) e l'admin iniziale, come ops() nelle regole;
+  // colleghi: elenco in Firestore (inElenco); sempre con l'indirizzo confermato
+  function tipoAccesso({ email, verificata, staff, adminIniziale, inElenco }) {
     if (!verificata) return 'nessuno';
-    if ((supervisori || []).map(normalizzaEmail).includes(normalizzaEmail(email))) return 'supervisore';
+    if (adminIniziale && normalizzaEmail(email) === normalizzaEmail(adminIniziale)) return 'supervisore';
+    if (staff && staff.attivo === true && ['admin', 'ops'].includes(staff.ruolo)) return 'supervisore';
     return inElenco ? 'sola' : 'nessuno';
   }
-  function controllaVisualizzatore(email, elenco, supervisori) {
+  function controllaVisualizzatore(email, elenco) {
     const e = normalizzaEmail(email);
     // niente «/»: l'email è anche l'id del documento in Firestore
     if (!EMAIL.test(e) || e.includes('/')) return { errore: 'Scrivi un\'email valida.' };
-    if ((supervisori || []).map(normalizzaEmail).includes(e)) return { errore: 'È già un supervisore.' };
     if ((elenco || []).map(normalizzaEmail).includes(e)) return { errore: 'È già nell\'elenco.' };
     return { email: e };
   }
