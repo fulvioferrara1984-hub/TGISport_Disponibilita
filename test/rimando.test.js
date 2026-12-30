@@ -109,6 +109,6 @@ test('mai entrato da questo computer, dashboard aperta altrove, dati del sito bl
 
 test('admin.html: il rimando è il primo script; la pagina degli operatori non lo ha', () => {
   const leggi = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  assert.match(leggi('admin.html').match(/<script[^>]*>/)[0], /src="app\/rimando\.js\?v=57"/);
+  assert.match(leggi('admin.html').match(/<script[^>]*>/)[0], /src="app\/rimando\.js\?v=58"/);
   assert.doesNotMatch(leggi('index.html'), /rimando/);
 });

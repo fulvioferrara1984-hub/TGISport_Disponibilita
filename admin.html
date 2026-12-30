@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Supervisori · Disponibilità TGI Sport</title>
-  <script src="app/rimando.js?v=57"></script>
+  <script src="app/rimando.js?v=58"></script>
   <link rel="icon" type="image/png" href="app/favicon.png">
   <link rel="apple-touch-icon" href="app/favicon-180.png">
   <link rel="preload" href="app/font/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="app/font/barlow-condensed-extrabold-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app/stile.css?v=57">
-  <script src="app/tema.js?v=57"></script>
+  <link rel="stylesheet" href="app/stile.css?v=58">
+  <script src="app/tema.js?v=58"></script>
 </head>
 <body>
   <!-- Accesso con la password dei supervisori -->
@@ -87,14 +87,19 @@
           <h1>Convocazioni</h1>
           <p><span class="solo-modifica">Crea partite e turni Remote TL e Remote Support, assegna gli operatori e invia le convocazioni.</span><span class="solo-lettura">Partite e turni Remote TL e Remote Support con gli operatori assegnati e lo stato delle convocazioni.</span></p>
         </div>
-        <div class="strumenti">
-          <input type="month" id="ev-mese" aria-label="Mese da esportare" class="solo-desktop">
-          <button type="button" class="bottone solo-desktop" id="ev-esporta" title="Excel con convocazioni e presenze del mese, senza compensi">Esporta mese</button>
-          <button type="button" class="bottone" id="ev-calendario">Calendario</button>
+      </div>
+      <div class="barra-strumenti">
+        <div class="strumenti strumenti-aggiungi solo-modifica">
+          <button type="button" class="bottone solo-modifica" id="ev-nuove">+ Partite</button>
           <button type="button" class="bottone solo-modifica" id="ev-onsite">+ On-site</button>
           <button type="button" class="bottone solo-modifica" id="ev-nuovo-tl">+ Remote TL</button>
           <button type="button" class="bottone solo-modifica" id="ev-nuovo-support">+ Remote Support</button>
-          <button type="button" class="bottone solo-modifica" id="ev-nuove">+ Partite</button>
+        </div>
+        <span class="solo-lettura"></span>
+        <div class="strumenti strumenti-uscita">
+          <input type="month" id="ev-mese" aria-label="Mese da esportare" class="solo-desktop">
+          <button type="button" class="bottone solo-desktop" id="ev-esporta" title="Excel con convocazioni e presenze del mese, senza compensi">Esporta mese</button>
+          <button type="button" class="bottone" id="ev-calendario">Calendario</button>
           <button type="button" class="primario solo-modifica" id="ev-invia">Invia convocazioni</button>
         </div>
       </div>
@@ -206,7 +211,7 @@
           <button type="button" class="bottone" id="btn-tutti-letti">Segna tutti come letti</button>
         </div>
       </div>
-      <section class="scheda" id="richieste-box" hidden style="margin-bottom: 18px;">
+      <section class="scheda" id="richieste-box" hidden style="margin-bottom: 20px;">
         <div class="scheda-testa">
           <h2>Richieste di disponibilità</h2>
           <span class="spazio"></span>
@@ -656,25 +661,25 @@
     </form>
   </dialog>
 
-  <script src="app/config.js?v=57"></script>
-  <script src="app/comune.js?v=57"></script>
-  <script src="app/building.js?v=57"></script>
-  <script src="app/partite-piattaforma.js?v=57"></script>
-  <script src="app/onsite.js?v=57"></script>
-  <script src="app/messaggi.js?v=57"></script>
-  <script src="app/richieste-evento.js?v=57"></script>
-  <script src="app/demo.js?v=57"></script>
-  <script src="app/passi-piattaforma.js?v=57"></script>
-  <script src="app/dati-firebase.js?v=57"></script>
-  <script src="app/regole.js?v=57"></script>
-  <script src="app/annullamenti.js?v=57"></script>
-  <script src="app/menu.js?v=57"></script>
-  <script src="app/admin.js?v=57"></script>
-  <script src="app/convocazioni.js?v=57"></script>
-  <script src="app/onsite-admin.js?v=57"></script>
-  <script src="app/partite-piattaforma-admin.js?v=57"></script>
-  <script src="app/calendario.js?v=57"></script>
-  <script src="app/riepilogo.js?v=57"></script>
-  <script src="app/impostazioni.js?v=57"></script>
+  <script src="app/config.js?v=58"></script>
+  <script src="app/comune.js?v=58"></script>
+  <script src="app/building.js?v=58"></script>
+  <script src="app/partite-piattaforma.js?v=58"></script>
+  <script src="app/onsite.js?v=58"></script>
+  <script src="app/messaggi.js?v=58"></script>
+  <script src="app/richieste-evento.js?v=58"></script>
+  <script src="app/demo.js?v=58"></script>
+  <script src="app/passi-piattaforma.js?v=58"></script>
+  <script src="app/dati-firebase.js?v=58"></script>
+  <script src="app/regole.js?v=58"></script>
+  <script src="app/annullamenti.js?v=58"></script>
+  <script src="app/menu.js?v=58"></script>
+  <script src="app/admin.js?v=58"></script>
+  <script src="app/convocazioni.js?v=58"></script>
+  <script src="app/onsite-admin.js?v=58"></script>
+  <script src="app/partite-piattaforma-admin.js?v=58"></script>
+  <script src="app/calendario.js?v=58"></script>
+  <script src="app/riepilogo.js?v=58"></script>
+  <script src="app/impostazioni.js?v=58"></script>
 </body>
 </html>
