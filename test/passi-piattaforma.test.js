@@ -57,7 +57,7 @@ test('coda: attesa 0 → invio subito; un errore di invia non esce', async () =>
 test('le due pagine lo caricano prima di dati-firebase.js', () => {
   for (const f of ['index.html', 'admin.html']) {
     const html = readFileSync(path.join(__dirname, '..', f), 'utf8');
-    assert.match(html, /app\/passi-piattaforma\.js\?v=58/);
+    assert.match(html, /app\/passi-piattaforma\.js\?v=59/);
     assert.ok(html.indexOf('app/passi-piattaforma.js') < html.indexOf('app/dati-firebase.js'));
   }
 });

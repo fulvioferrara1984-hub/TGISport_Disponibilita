@@ -496,8 +496,9 @@ dialog.dlg-messaggi { width: min(520px, calc(100vw - 32px)); }
 .conferma b { display: block; color: var(--ok); }
 
 /* ---------- dashboard: griglia ---------- */
-.strumenti { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-.strumenti select, .strumenti input[type="search"] { width: auto; min-width: 160px; }
+.strumenti { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-width: 0; }
+/* un menu prende la larghezza della voce più lunga: con un nome di competizione lungo uscirebbe dal riquadro */
+.strumenti select, .strumenti input[type="search"] { width: auto; min-width: 160px; max-width: 240px; }
 .strumenti input[type="month"] { width: auto; }
 .barra-strumenti { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-4); }
 .dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); align-items: start; }
@@ -1030,7 +1031,8 @@ dialog.dlg-giorno { width: min(440px, calc(100vw - 32px)); }
   .feed-voce { grid-template-columns: 34px 1fr; }
   .iniziali { width: 34px; height: 34px; }
   .feed-azioni { grid-column: 2; flex-direction: row; align-items: center; }
-  .strumenti select, .strumenti input[type="search"] { flex: 1 1 100%; min-width: 0; }
+  .scheda-testa > .strumenti { width: 100%; }
+  .strumenti select, .strumenti input[type="search"] { flex: 1 1 100%; min-width: 0; max-width: 100%; }
 }
 
 /* ---------- on-site (dashboard) ---------- */

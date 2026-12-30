@@ -196,3 +196,11 @@ test('comandi: una sola altezza, 36 px sul computer e 44 sul telefono', () => {
     assert.match(regola(inizio), /height: var\(--comando\)/, inizio);
   }
 });
+
+test('i menu dei filtri non escono dal riquadro con una voce lunga', () => {
+  assert.match(css, /\.strumenti \{[^}]*min-width: 0/);
+  assert.match(css, /\.strumenti select, \.strumenti input\[type="search"\] \{[^}]*max-width: 240px/);
+  const telefono = css.slice(css.indexOf('@media (max-width: 760px)'));
+  assert.match(telefono, /\.scheda-testa > \.strumenti \{ width: 100%; \}/);
+  assert.match(telefono, /\.strumenti select, \.strumenti input\[type="search"\] \{[^}]*max-width: 100%/);
+});
