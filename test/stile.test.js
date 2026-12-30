@@ -183,3 +183,16 @@ test('Operatori accanto al menu: «Attivo» non si spezza e i tasti restano su u
   assert.match(fascia, /\.tabella-operatori td\.azioni \.bottone\s*\{[^}]*white-space:\s*nowrap/);
   assert.match(fascia, /\.tabella-operatori td\.azioni\s*\{[^}]*width:\s*1%/);
 });
+
+test('comandi: una sola altezza, 36 px sul computer e 44 sul telefono', () => {
+  assert.strictEqual(variabili(blocco(SCURO))['--comando'], '36px');
+  assert.match(css, /@media \(max-width: 760px\) \{\s*:root \{[^}]*--comando: 44px/);
+  const regola = (inizio) => {
+    const da = css.indexOf(inizio);
+    assert.ok(da >= 0, 'manca ' + inizio);
+    return css.slice(da, css.indexOf('}', da));
+  };
+  for (const inizio of ['button.primario {', '.bottone {', '.icona {', 'input[type="text"], input[type="email"]']) {
+    assert.match(regola(inizio), /height: var\(--comando\)/, inizio);
+  }
+});

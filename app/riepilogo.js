@@ -108,7 +108,7 @@
     const ops = A.operatori.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
       .map((o) => ({ o, t: somma(lista.filter((r) => r.operatoreId === o.id)), on: sommaOnsite(ons.filter((r) => r.operatoreId === o.id)) }))
       .filter((x) => x.t.n || x.on.giorni || x.o.attivo);
-    const tabOp = '<table class="tabella numeri"><thead><tr><th>Operatore</th><th class="sx">Ruolo</th><th class="sx">Contratto</th><th>Diurni</th><th>Notturni</th><th>Maggiorati</th><th>Dimezzati</th><th>di cui Remote TL</th><th>di cui Remote Support</th><th>Totale eventi</th><th>Giorni on-site</th><th>€ on-site</th><th>Netto</th></tr></thead><tbody>'
+    const tabOp = '<table class="tabella numeri"><thead><tr><th>Operatore</th><th class="sx">Ruolo</th><th class="sx">Contratto</th><th>Diurni</th><th>Notturni</th><th>Maggiorati</th><th>Dimezzati</th><th>di cui <span class="intero">Remote TL</span></th><th>di cui <span class="intero">Remote Support</span></th><th>Totale eventi</th><th>Giorni <span class="intero">on-site</span></th><th><span class="intero">€ on-site</span></th><th>Netto</th></tr></thead><tbody>'
       + ops.map(({ o, t, on }) => '<tr><td><b>' + DO.esc(o.nome) + '</b></td><td class="sx">' + R.nomeRuolo(o.ruolo) + '</td><td class="sx">' + (R.contrattoDel(o, p.a) || '<span class="testo-errore">da indicare</span>') + '</td>'
         + TIPI.map((k) => '<td>' + num(t[k]) + '</td>').join('') + '<td>' + num(t.tl) + '</td><td>' + num(t.support) + '</td><td><b>' + num(t.n) + '</b></td>'
         + '<td>' + num(on.giorni) + '</td><td>' + eur(on.euro) + '</td><td><b>' + eur(t.euro + on.euro) + '</b></td></tr>').join('')

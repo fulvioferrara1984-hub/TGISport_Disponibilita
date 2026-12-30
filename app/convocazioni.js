@@ -207,7 +207,7 @@
     if (e.daSostituire && !annullato) tag.push('<span class="tag tag-errore">Da sostituire</span>');
     // nella finestra di blocco gli operatori non possono più cambiare: ciò che manca va sistemato ora
     if ((e.stato === 'da-assegnare' || e.stato === 'convocato') && e.data >= DO.oggi() && DO.bloccato(e.data, DO.oggi(), A.operativo.giorniBlocco)) {
-      tag.push('<span class="tag tag-ridosso">⏰ a ridosso</span>');
+      tag.push('<span class="tag tag-ridosso">a ridosso</span>');
     }
     return '<div class="ev-riga' + (annullato ? ' annullato' : '') + (turno(e) ? ' sup' : '') + '" data-id="' + e.id + '" style="--comp: ' + R.coloreCompetizione(R.competizioneDi(e), A.regole) + '">'
       + '<div class="ev-ora">' + (turno(e) ? '<b>' + (conv || '—') + '</b><small>' + (fine ? 'fine ' + fine : 'inizio turno') + '</small>'
